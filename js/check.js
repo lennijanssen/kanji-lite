@@ -1,0 +1,151 @@
+/*
+ * check.js — decides whether a typed answer is correct.
+ * Each function returns { result: 'correct' | 'incorrect' | 'invalid', message? }.
+ * 'invalid' means "don't count it, let the user try again" (the input shakes).
+ */
+(function (g) {
+  'use strict';
+  var WK = (g.WK = g.WK || {});
+  var kana = WK.kana;
+
+  function normMeaning(s) {
+    return String(s || '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/-/g, ' ')
+      .replace(/[.,'’`\/:!?()]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function levenshtein(a, b) {
+    if (a === b) return 0;
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        var cost = a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        // transposition ("teh" for "the") counts as one slip
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+          cur[j] = Math.min(cur[j], prevPrev[j - 2] + 1);
+        }
+      }
+      var prevPrev = prev;
+      prev = cur;
+      cur = [];
+    }
+    return prev[n];
+  }
+
+  // How many typos are forgiven, by length of the expected answer.
+  function tolerance(len) {
+    if (len <= 3) return 0;
+    if (len <= 5) return 1;
+    if (len <= 7) return 2;
+    return 2 + Math.floor(len / 7);
+  }
+
+  function digits(s) {
+    return (s.match(/\d+/g) || []).join(',');
+  }
+
+  function closeEnough(answer, expected) {
+    if (answer === expected) return true;
+    if (digits(answer) !== digits(expected)) return false;
+    return levenshtein(answer, expected) <= tolerance(expected.length);
+  }
+
+  function evaluateMeaning(subject, rawAnswer, synonyms) {
+    var answer = normMeaning(rawAnswer);
+    if (!answer) return { result: 'invalid', message: '' };
+    if (kana.hasJapanese(rawAnswer)) {
+      return { result: 'invalid', message: 'Type the meaning in English.' };
+    }
+    var d = subject.data;
+    var aux = d.auxiliary_meanings || [];
+    var i;
+    for (i = 0; i < aux.length; i++) {
+      if (aux[i].type === 'blacklist' && normMeaning(aux[i].meaning) === answer) {
+        return { result: 'incorrect' };
+      }
+    }
+    var accepted = [];
+    (d.meanings || []).forEach(function (m) {
+      if (m.accepted_answer) accepted.push(m.meaning);
+    });
+    aux.forEach(function (m) {
+      if (m.type === 'whitelist') accepted.push(m.meaning);
+    });
+    (synonyms || []).forEach(function (m) { accepted.push(m); });
+    for (i = 0; i < accepted.length; i++) {
+      if (closeEnough(answer, normMeaning(accepted[i]))) return { result: 'correct' };
+    }
+    return { result: 'incorrect' };
+  }
+
+  var READING_TYPE = { onyomi: "on'yomi", kunyomi: "kun'yomi", nanori: 'nanori' };
+
+  function evaluateReading(subject, rawAnswer) {
+    var typed = kana.toKana(String(rawAnswer || '').replace(/\s+/g, ''), true);
+    if (!typed) return { result: 'invalid', message: '' };
+    if (!kana.isKanaOnly(typed)) {
+      return { result: 'invalid', message: 'Use kana only for the reading.', kana: typed };
+    }
+    var answer = kana.toHiragana(typed);
+    var readings = subject.data.readings || [];
+    var i;
+    for (i = 0; i < readings.length; i++) {
+      if (readings[i].accepted_answer && kana.toHiragana(readings[i].reading) === answer) {
+        return { result: 'correct', kana: typed };
+      }
+    }
+    if (subject.object === 'kanji') {
+      for (i = 0; i < readings.length; i++) {
+        if (!readings[i].accepted_answer && kana.toHiragana(readings[i].reading) === answer) {
+          var wanted = readings.filter(function (r) { return r.primary; })[0] ||
+            readings.filter(function (r) { return r.accepted_answer; })[0];
+          var name = wanted && READING_TYPE[wanted.type];
+          return {
+            result: 'invalid',
+            message: name ? 'Looking for the ' + name + ' reading.' : 'Looking for a different reading.',
+            kana: typed
+          };
+        }
+      }
+    }
+    return { result: 'incorrect', kana: typed };
+  }
+
+  // SRS stage after a review, same rule WaniKani uses.
+  function nextSrsStage(stage, incorrectTotal) {
+    if (!incorrectTotal) return Math.min(9, stage + 1);
+    var penalty = stage >= 5 ? 2 : 1;
+    return Math.max(1, stage - Math.ceil(incorrectTotal / 2) * penalty);
+  }
+
+  var SRS_NAMES = ['Lesson', 'Apprentice 1', 'Apprentice 2', 'Apprentice 3', 'Apprentice 4',
+    'Guru 1', 'Guru 2', 'Master', 'Enlightened', 'Burned'];
+  function srsName(stage) { return SRS_NAMES[stage] || ''; }
+  function srsGroup(stage) {
+    if (stage <= 4) return 'apprentice';
+    if (stage <= 6) return 'guru';
+    if (stage === 7) return 'master';
+    if (stage === 8) return 'enlightened';
+    return 'burned';
+  }
+
+  WK.check = {
+    normMeaning: normMeaning,
+    levenshtein: levenshtein,
+    evaluateMeaning: evaluateMeaning,
+    evaluateReading: evaluateReading,
+    nextSrsStage: nextSrsStage,
+    srsName: srsName,
+    srsGroup: srsGroup
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

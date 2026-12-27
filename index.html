@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- Only our own scripts may run, and data may only be sent to WaniKani's API. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.wanikani.com; img-src 'self' data: https:; media-src 'self' https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#06070a">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kanji Lite">
+<meta name="description" content="Kanji Lite is an unofficial third-party app for WaniKani: reviews, lessons and reading practice.">
+<title>Kanji Lite — unofficial WaniKani reviews and lessons</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p style="padding:24px;color:#fff">Kanji Lite needs JavaScript to run.</p></noscript>
+<script src="js/kana.js"></script>
+<script src="js/check.js"></script>
+<script src="js/api.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/render.js"></script>
+<script src="js/store.js"></script>
+<script src="js/reading.js"></script>
+<script src="js/readscreen.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
