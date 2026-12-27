@@ -655,7 +655,6 @@
         '<p class="q-msg" id="q-msg" aria-live="polite"></p>' +
         '<div class="info" id="q-info"></div>' +
         '<div class="bottom-bar" id="q-bottom" hidden>' +
-          '<button type="button" class="btn btn-secondary" id="q-undo" hidden>I mistyped</button>' +
           '<button type="button" class="btn btn-primary btn-grow" id="q-next">Next</button>' +
         '</div>' +
       '</main>');
@@ -673,7 +672,7 @@
     var el = {
       card: $('#q-card'), type: $('#q-type'), chars: $('#q-chars'), srs: $('#q-srs'),
       prompt: $('#q-prompt'), form: $('#q-form'), input: $('#q-input'), msg: $('#q-msg'),
-      info: $('#q-info'), bottom: $('#q-bottom'), undo: $('#q-undo'), next: $('#q-next'),
+      info: $('#q-info'), bottom: $('#q-bottom'), next: $('#q-next'),
       bar: $('#q-bar'), stats: $('#q-stats')
     };
 
@@ -714,7 +713,6 @@
       el.msg.className = 'q-msg';
       el.info.innerHTML = '';
       el.bottom.hidden = true;
-      el.undo.hidden = true;
       el.srs.hidden = true;
       el.input.value = '';
     }
@@ -842,7 +840,6 @@
 
       if (correct && isComplete(item)) completeItem(item);
       showInfo(item, type);
-      el.undo.hidden = correct;
       el.bottom.hidden = false;
       updateProgress();
 
@@ -859,19 +856,10 @@
       ask();
     }
 
-    function undo() {
-      if (q.state !== 'answered' || !q.cur || q.cur.result !== 'incorrect') return;
-      var item = q.cur.item, type = q.cur.type;
-      item.wrong[type] = Math.max(0, item.wrong[type] - 1);
-      q.stats.incorrect = Math.max(0, q.stats.incorrect - 1);
-      showQuestion();
-    }
-
     el.form.addEventListener('submit', function (ev) { ev.preventDefault(); submit(); });
     el.next.addEventListener('click', function () {
       if (q.state === 'waiting') ask(); else if (q.state === 'answered') advance();
     });
-    el.undo.addEventListener('click', undo);
     $('#q-close').addEventListener('click', goHome);
 
     // Tapping the information puts the keyboard away so there is room to read.

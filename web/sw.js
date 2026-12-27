@@ -3,7 +3,7 @@
  * and still opens without a connection. It always prefers the network, so a new
  * version is picked up on the next launch. Calls to WaniKani are never touched.
  */
-var CACHE = 'kanji-lite-v3';
+var CACHE = 'kanji-lite-v4';
 var SHELL = [
   './',
   'index.html',
