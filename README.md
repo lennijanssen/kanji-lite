@@ -1,0 +1,137 @@
+# Kanji Lite
+
+An unofficial, third-party app for WaniKani. It is not made or endorsed by WaniKani.
+
+It does three things: **Reviews**, **Lessons** and **Reading**. One button each. Meaning,
+reading and context are shown fully open, so you just scroll.
+
+The name avoids "WaniKani" on purpose: their API rules ask third-party apps not to use it
+in the product name. Change `APP_NAME` in `web/js/app.js` (and the titles in
+`web/index.html` and `web/manifest.webmanifest`) if you want another name.
+
+## Try it on this Mac
+
+```bash
+python3 run_local.py
+```
+
+Open http://localhost:8765. Add `?demo` to the address to use made-up data without an account.
+
+## Connect your account
+
+1. On WaniKani open Settings → API Tokens.
+2. Generate a token with **assignments:start** and **reviews:create** ticked.
+   Without those two, the app can show items but cannot save finished lessons and reviews.
+3. Paste it into the app.
+
+The token is stored in the browser on that device only, and is sent only to
+`api.wanikani.com`. Each device (and the home-screen app on iPhone) asks for it once.
+
+## One app, three ways to use it
+
+| Where | How | Status |
+| --- | --- | --- |
+| Website | The `web/` folder is the whole site: plain files, no build step. Put it on any static host. | Live at https://lennijanssen.github.io/kanji-lite/ |
+| iPhone | Open the hosted site in Safari → Share → **Add to Home Screen**. It then opens full screen like an app. | Works from the address above. Not yet tried on a real iPhone. |
+| Android | Either open the hosted site in Chrome → **Install app**, or build an `.apk` with `python3 android/build_apk.py`. | The `.apk` build is written but untested: this Mac has no Android SDK. |
+
+To try it on a phone before hosting, with phone and Mac on the same Wi-Fi:
+
+```bash
+python3 run_local.py --phone
+```
+
+## Publishing a new version
+
+The site is served by GitHub Pages from the `gh-pages` branch, which holds a copy of the
+`web/` folder. After committing changes, send them to the site with:
+
+```bash
+git push origin main
+```
+
+```bash
+git subtree push --prefix web origin gh-pages
+```
+
+The page updates about a minute later. On the iPhone, close and reopen the app twice to get
+the new version (the first launch fetches it, the second shows it).
+
+## What is where
+
+| File | What it does |
+| --- | --- |
+| `web/index.html` | The page. Loads the scripts below. |
+| `web/styles.css` | The look. WaniKani's colors are defined at the top. |
+| `web/js/kana.js` | Turns typed romaji into kana (`ka` → か). |
+| `web/js/check.js` | Decides if an answer is right (typo tolerance, synonyms, on/kun reading check, SRS stage). |
+| `web/js/api.js` | Calls the WaniKani API. Saves answers on the device first, then sends them. |
+| `web/js/render.js` | Builds the Meaning / Reading / Context sections. |
+| `web/js/app.js` | The screens: connect, home, lessons, quiz, done. |
+| `web/js/reading.js` | Reading: finds the words in a sentence and decides what gets furigana and what goes in "New words". |
+| `web/js/readscreen.js` | Reading: loads the data and draws the screen. |
+| `web/js/store.js` | Keeps the downloaded WaniKani vocabulary on the device. |
+| `web/data/` | The textbook phrases and audio for Reading. Made by the two scripts below; not in git. |
+| `web/js/demo.js` | Made-up data for demo mode. |
+| `web/sw.js`, `web/manifest.webmanifest`, `web/icons/` | What makes it installable on a phone. |
+| `android/` | Thin Android wrapper that shows `web/` full screen. |
+| `tools/test_logic.js` | Tests for typing, answer checking and the reading logic: `node tools/test_logic.js`. |
+| `tools/extract_anki_deck.py` | Reads the textbook Anki deck in `data/anki_deck/` into `data/nihongo_fun_easy.csv`. |
+| `tools/build_book_data.py` | Turns that CSV into `web/data/book.json` plus audio, and works out the kanji readings. |
+| `tools/make_icons.py` | Redraws the icons. |
+| `run_local.py` | Local server for trying it out. |
+
+## How it behaves
+
+- **Reviews**: all available reviews, ten in play at a time, meaning and reading asked in
+  random order. A finished item is sent to WaniKani right away, so closing mid-session
+  loses nothing that was completed.
+- **Lessons**: in batches of the size set in your WaniKani settings. Read each item, then a
+  short quiz. An item counts as learned once its quiz answers are right.
+- **Typing**: romaji becomes kana as you type, as on WaniKani (`nn` → ん, capitals → katakana).
+  A Japanese keyboard works too.
+- **Wrong answer**: shows the correct answer and the item's information. "I mistyped"
+  takes back the mistake and asks again.
+- After the first half of an item (say the meaning), only that half's information is shown,
+  so the other answer is not given away. Everything shows once both are answered.
+- Only levels your subscription allows are loaded.
+
+## Reading
+
+Sentences to read, nothing to answer. They come from two places:
+
+- **WaniKani**: its own context sentences, but only those where you have learned every
+  kanji and at most two words are new to you.
+- **Book**: the phrases from the *Nihongo Fun & Easy* Anki deck, up to the unit you pick.
+
+What you see on a sentence:
+
+- **Furigana** over words you have not had as a WaniKani lesson yet.
+- **New words** under the sentence (and underlined in it) for words you are not expected to
+  know: not learned on WaniKani and not in the book units you have covered.
+- **Translation** hidden until you tap it, or always shown if you switch that on. Book
+  phrases also show the book's romaji there and have an audio button.
+
+"Learned" means the lesson is done on WaniKani, at any SRS stage. The first visit downloads
+the WaniKani vocabulary up to ten levels above yours and keeps a slimmed copy on the device;
+later visits only ask what you have learned since.
+
+Japanese has no spaces, so words are found by dictionary lookup (longest match, with verb
+and adjective endings). This is good but not perfect: a word outside the dictionary is shown
+without furigana, and kana-only words are only recognised when they are in WaniKani or the book.
+
+### The book data
+
+`web/data/` holds a compilation of a copyrighted textbook, so it is kept out of git and must
+not be published with a hosted copy of the app. Without it, Reading shows WaniKani sentences
+only. To rebuild it from the deck file:
+
+```bash
+python3 -I tools/extract_anki_deck.py
+python3 -I tools/build_book_data.py
+```
+
+## Not included
+
+No dashboard, statistics, extra study, item search, or editing of notes and synonyms
+(your existing synonyms are accepted as answers and your notes are shown).

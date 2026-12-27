@@ -1,0 +1,6 @@
+android/build/
+android/debug.keystore
+__pycache__/
+.DS_Store
+data/
+web/data/
