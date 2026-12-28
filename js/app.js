@@ -201,59 +201,101 @@
 
   /*
    * Keeps the item in view while the information under it is scrolled: the card
-   * sticks to the top and collapses to a slim strip. Its place in the layout keeps
-   * its size (only the visible part and the characters change), so the page does
-   * not jump. isOn() says whether pinning applies right now; onScrolled() is told
-   * once the page has been scrolled a little.
+   * sticks to the top and collapses to a slim strip.
+   *
+   * The card sits in a "slot" that keeps its full size in the layout, so the page
+   * never jumps. To collapse, the slot (a window with hidden overflow) slides up
+   * while the card inside slides down by the same amount: the card stays where it
+   * is and the window's lower edge cuts it shorter. Only positions change, which a
+   * phone can do without redrawing anything.
+   *
+   * Where the browser can tie an animation to the scroll position (iOS 26 and
+   * later), CSS does the moving in step with the scrolling and this code only
+   * measures the distances once per answer. Older browsers get the same movement
+   * from the scroll event, which trails the finger a little.
+   *
+   * isOn() says whether pinning applies right now; onScrolled() is told once the
+   * page has been scrolled a little.
    */
+  function naturalTop(slot) {
+    // Where the slot sits when nothing is scrolled or stuck: right under the top bar.
+    var bar = slot.previousElementSibling;
+    if (!bar) return slot.offsetTop;
+    return bar.offsetTop + bar.offsetHeight + (parseFloat(getComputedStyle(slot.parentNode).rowGap) || 0);
+  }
   function pinCard(card, isOn, onScrolled) {
+    var slot = card.parentNode;
+    var screen = slot.parentNode;
     var chars = card.querySelector('.q-chars');
-    var screen = card.parentNode;
-    var queued = false, done = false;
-    function reset() {
-      card.style.clipPath = '';
-      chars.style.transform = '';
-      screen.style.removeProperty('--pin-p');
+    var byBrowser = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
+    var VARS = ['--pin-from', '--pin-mid', '--pin-to', '--pin-c', '--pin-dy', '--pin-s', '--pin-p'];
+    var geo = null, queued = false, done = false;
+
+    function clear() {
+      geo = null;
+      screen.classList.remove('is-pinned', 'pin-css');
+      VARS.forEach(function (name) { screen.style.removeProperty(name); });
+      slot.style.transform = card.style.transform = chars.style.transform = '';
     }
-    function update() {
+    // Once per answer (and when the screen is turned): where the collapse starts and
+    // how far everything has to move.
+    function measure() {
+      if (done) return;
+      if (!card.isConnected) { stop(); return; }
+      if (!isOn()) { clear(); return; }
+      screen.classList.add('is-pinned');
+      screen.classList.toggle('pin-css', byBrowser);
+      var slim = sideways() ? 48 : 64;
+      var c = Math.max(0, slot.offsetHeight - slim);
+      var from = Math.max(0, naturalTop(slot) - (parseFloat(getComputedStyle(slot).top) || 0));
+      geo = {
+        from: from,
+        c: c,
+        dy: slim / 2 - (chars.offsetTop + chars.offsetHeight / 2),
+        s: Math.min(1, (slim - 14) / Math.max(chars.offsetHeight, 1))
+      };
+      var st = screen.style;
+      st.setProperty('--pin-from', from + 'px');
+      st.setProperty('--pin-mid', (from + Math.max(c, 2) / 2) + 'px');
+      st.setProperty('--pin-to', (from + Math.max(c, 2)) + 'px');
+      st.setProperty('--pin-c', c + 'px');
+      st.setProperty('--pin-dy', geo.dy.toFixed(1) + 'px');
+      st.setProperty('--pin-s', geo.s.toFixed(3));
+      frame();
+    }
+    function frame() {
       queued = false;
       if (done) return;
       if (!card.isConnected) { stop(); return; }
-      var on = !!isOn();
-      screen.classList.toggle('is-pinned', on);
-      if (!on) { reset(); return; }
-      var full = card.offsetHeight;
-      var slim = sideways() ? 48 : 64;
-      var bar = card.previousElementSibling;
-      var gap = parseFloat(getComputedStyle(screen).rowGap) || 0;
-      var stick = parseFloat(getComputedStyle(card).top) || 0;
-      // Scroll position at which the card reaches the top and starts to collapse.
-      var start = (bar ? bar.offsetTop + bar.offsetHeight + gap : card.offsetTop) - stick;
-      var p = full > slim ? Math.max(0, Math.min(1, (window.scrollY - start) / (full - slim))) : 0;
+      if (!geo) return;
       if (onScrolled && window.scrollY > 24) onScrolled();
-      if (!p) { reset(); return; }
-      var middle = chars.offsetTop + chars.offsetHeight / 2;
-      var small = Math.min(1, (slim - 14) / Math.max(chars.offsetHeight, 1));
-      card.style.clipPath = 'inset(0 0 ' + (p * (full - slim)).toFixed(1) + 'px 0 round ' +
-        getComputedStyle(card).borderTopLeftRadius + ')';
-      chars.style.transform = 'translateY(' + (p * (slim / 2 - middle)).toFixed(1) + 'px) scale(' +
-        (1 - p * (1 - small)).toFixed(3) + ')';
+      if (byBrowser) return;
+      var p = geo.c ? Math.max(0, Math.min(1, (window.scrollY - geo.from) / geo.c)) : 0;
+      var shift = (p * geo.c).toFixed(1);
+      slot.style.transform = p ? 'translateY(-' + shift + 'px)' : '';
+      card.style.transform = p ? 'translateY(' + shift + 'px)' : '';
+      chars.style.transform = p
+        ? 'translateY(' + (p * geo.dy).toFixed(1) + 'px) scale(' + (1 - p * (1 - geo.s)).toFixed(3) + ')' : '';
       screen.style.setProperty('--pin-p', p.toFixed(3));
     }
-    function later() {
-      if (queued || done) return;
-      queued = true;
-      (window.requestAnimationFrame || setTimeout)(update);
+    function later(fn) {
+      (window.requestAnimationFrame || setTimeout)(fn);
     }
+    function onScroll() {
+      if (queued || done || !geo) return;
+      queued = true;
+      later(frame);
+    }
+    function onResize() { later(measure); }
     function stop() {
       done = true;
-      window.removeEventListener('scroll', later);
-      window.removeEventListener('resize', later);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
     }
-    window.addEventListener('scroll', later, { passive: true });
-    window.addEventListener('resize', later);
-    update();
-    return { update: update, stop: stop };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    measure();
+    return { update: measure, stop: stop };
   }
 
   function primeKeyboard() {
@@ -659,12 +701,12 @@
   function heroHtml(subject) {
     var reading = R.hasReading(subject) && subject.object === 'vocabulary'
       ? '<div class="hero-reading" lang="ja">' + esc(R.primaryReading(subject)) + '</div>' : '';
-    return '<section class="q-card hero type-' + R.typeClass(subject) + '">' +
+    return '<div class="q-slot"><section class="q-card hero type-' + R.typeClass(subject) + '">' +
       '<div class="q-type">' + R.typeLabel(subject) + ' · Level ' + subject.data.level + '</div>' +
       '<div class="q-chars ' + charLenClass(subject) + '">' + R.charsHtml(subject) + '</div>' +
       reading +
       '<div class="hero-meaning">' + esc(R.primaryMeaning(subject)) + '</div>' +
-      '</section>';
+      '</section></div>';
   }
 
   function showLesson(batch, index, extras) {
@@ -739,11 +781,11 @@
           '<div class="progress"><div class="progress-fill" id="q-bar"></div></div>' +
           '<div class="q-stats" id="q-stats"></div>' +
         '</header>' +
-        '<section class="q-card" id="q-card">' +
+        '<div class="q-slot"><section class="q-card" id="q-card">' +
           '<div class="q-type" id="q-type"></div>' +
           '<div class="q-chars" id="q-chars"></div>' +
           '<div class="q-srs" id="q-srs" hidden></div>' +
-        '</section>' +
+        '</section></div>' +
         '<div class="q-side">' +
         '<div class="q-prompt" id="q-prompt"></div>' +
         '<form class="q-form" id="q-form" autocomplete="off">' +
@@ -781,14 +823,14 @@
     function fit() {
       if (!q.alive) { if (window.visualViewport) window.visualViewport.removeEventListener('resize', fit); return; }
       var visible = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-      var top = el.card.getBoundingClientRect().top + window.scrollY;
+      var top = naturalTop(el.card.parentNode);
       // Upright, the question and answer box sit under the card and need 150px.
       // On its side they sit beside it, so the card may use all the height that
       // the keyboard leaves, but stays compact so the information is close below.
       var h = sideways()
         ? Math.max(92, Math.min(132, Math.round(visible - top - 8)))
         : Math.max(104, Math.min(230, Math.round(visible - top - 150)));
-      el.card.parentNode.style.setProperty('--card-h', h + 'px');
+      el.card.parentNode.parentNode.style.setProperty('--card-h', h + 'px');
       if (pin) pin.update();
     }
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
