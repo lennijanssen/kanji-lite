@@ -48,7 +48,7 @@ The site is served by GitHub Pages from the `gh-pages` branch, which holds a cop
 is shown at the bottom of the home screen):
 
 ```bash
-python3 tools/set_version.py 14
+python3 tools/set_version.py 15
 ```
 
 After committing, send it to the site with:
@@ -106,6 +106,11 @@ The version number at the bottom of the home screen tells you which one is runni
   away. Lessons do the same when the phone is upright. On iOS 26 and later the browser itself
   ties the shrinking to the scroll position; older phones get the same movement from the
   app's code, which follows the finger slightly less closely.
+- **Kanji in a word**: for vocabulary, the Reading box says which reading each kanji uses
+  (on'yomi = Chinese, kun'yomi = Japanese), notes sound changes such as かみ becoming がみ, and
+  lists that kanji's other readings. Words with a special reading (今日, 大人) only list what
+  the kanji are usually read as; the app never guesses. After a wrong reading, the answer
+  line names the kind of reading too.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,

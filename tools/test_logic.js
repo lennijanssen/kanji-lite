@@ -265,6 +265,48 @@ eq(check.srsName(5), 'Guru 1', 'srs name');
   ok(RD.pickBatch(pool, 'book', {}, 10).length === 1 && RD.pickBatch(pool, 'all', {}, 10).length === 3, 'pickBatch sources');
   ok(RD.hash('abc') === RD.hash('abc') && RD.hash('abc') !== RD.hash('abd'), 'hash is stable');
 
+  // ---- which reading each kanji of a word uses ----
+  var on = function (r) { return { reading: r, type: 'onyomi' }; };
+  var kun = function (r) { return { reading: r, type: 'kunyomi' }; };
+  var KR = {
+    '谷': [on('こく'), kun('たに'), kun('や')],
+    '人': [on('にん'), on('じん'), kun('ひと')],
+    '口': [on('こう'), on('く'), kun('くち')],
+    '学': [on('がく'), kun('まな')],
+    '校': [on('こう')],
+    '一': [on('いち'), on('いつ'), kun('ひと')],
+    '本': [on('ほん'), kun('もと')],
+    '食': [on('しょく'), kun('た'), kun('く')],
+    '今': [on('こん'), kun('いま')],
+    '日': [on('にち'), on('じつ'), kun('ひ'), kun('か')],
+    '金': [on('きん'), on('こん'), kun('かね')],
+    '手': [on('しゅ'), kun('て')],
+    '紙': [on('し'), kun('かみ')],
+    '大': [on('たい'), on('だい'), kun('おお')]
+  };
+  var split = function (w, r) { return RD.splitByKanji(w, r, KR); };
+  var kinds = function (w, r) { var p = split(w, r); return p ? p.map(function (x) { return x.used + ':' + x.type; }).join(' ') : null; };
+
+  eq(kinds('谷', 'たに'), 'たに:kunyomi', 'single kanji word, kun reading');
+  eq(split('谷', 'たに')[0].others.map(function (o) { return o.reading; }).join(','), 'こく,や', 'the kanji\'s other readings are listed');
+  eq(kinds('人口', 'じんこう'), 'じん:onyomi こう:onyomi', 'two on readings');
+  eq(kinds('食べる', 'たべる'), 'た:kunyomi', 'kana after the kanji is matched as kana');
+  eq(kinds('お金', 'おかね'), 'かね:kunyomi', 'kana before the kanji');
+  eq(kinds('手紙', 'てがみ'), 'て:kunyomi がみ:kunyomi', 'voiced second part (かみ to がみ)');
+  ok(split('手紙', 'てがみ')[1].changed && split('手紙', 'てがみ')[1].base === 'かみ' && !split('手紙', 'てがみ')[0].changed, 'the sound change is reported with its source');
+  eq(kinds('人々', 'ひとびと'), 'ひと:kunyomi びと:kunyomi', 'repeat mark takes the previous kanji');
+  eq(kinds('学校', 'がっこう'), 'がっ:onyomi こう:onyomi', 'small っ in place of く');
+  eq(kinds('一本', 'いっぽん'), 'いっ:onyomi ぽん:onyomi', 'small っ and ほ to ぽ together');
+  eq(split('一本', 'いっぽん')[0].base, '', 'no source named when two readings fit (いち and いつ)');
+  eq(kinds('大人', 'おとな'), null, 'special reading is not divided');
+  eq(kinds('今日', 'きょう'), null, 'special reading is not divided (2)');
+  eq(kinds('一人', 'ひとり'), null, 'only part of the reading fits: not divided');
+  eq(kinds('谷', 'たにし'), null, 'left-over sound: not divided');
+  eq(RD.splitByKanji('鬱', 'うつ', KR), null, 'unknown kanji: not divided');
+  eq(kinds('人', 'にん'), 'にん:onyomi', 'exact reading preferred');
+  eq(kinds('日', 'ひ'), 'ひ:kunyomi', 'word-initial kanji is never voiced');
+  eq(kinds('今日', 'こんにち'), 'こん:onyomi にち:onyomi', 'same word, regular reading');
+
   console.log('reading.js checks: ' + (failed - failedBefore === 0 ? 'all passed' : (failed - failedBefore) + ' failed'));
 })();
 

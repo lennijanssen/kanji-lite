@@ -506,6 +506,23 @@ p { margin: 0; }
 .kv .k { flex: 0 0 112px; color: var(--text-3); font-size: 14px; padding-top: 2px; }
 .kv .v { flex: 1; min-width: 0; }
 .readings { margin-bottom: 4px; }
+/* a word's kanji, each with the reading it uses here and its other readings */
+.kr { display: flex; flex-direction: column; }
+.kr-row { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.kr-ch {
+  flex: 0 0 40px; height: 40px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 12px; background: var(--kanji); color: #fff;
+  font-size: 24px; line-height: 1;
+}
+.kr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kr-used { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.kr-r { font-size: 22px; line-height: 1.3; }
+.kr-kind { color: var(--text-2); font-size: 14px; }
+.kr-also { color: var(--text-3); font-size: 14px; line-height: 1.45; }
+.kr-also [lang="ja"] { font-size: 16px; color: var(--text-2); }
+.kr-note { color: var(--text-3); font-size: 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+.q-kind { color: var(--text-3); font-size: 14px; margin-left: 4px; }
 .rd .v { font-size: 22px; line-height: 1.3; }
 .rd:not(.is-accepted) .v { color: var(--text-3); }
 .rd.is-accepted .k { color: var(--text-2); }
