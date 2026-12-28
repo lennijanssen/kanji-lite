@@ -206,8 +206,27 @@
     return out;
   }
 
+  // The typefaces a quiz item can be drawn in, and how often each (shares add up to 100).
+  // noto = the app's main font; hira = the iPhone's own print font.
+  var CARD_FONTS = [
+    { id: 'noto', share: 70 },
+    { id: 'mincho', share: 10 },
+    { id: 'brush', share: 10 },
+    { id: 'hira', share: 10 }
+  ];
+  // r: a random number from 0 up to (not including) 1.
+  function pickFont(r) {
+    var x = r * 100;
+    for (var i = 0; i < CARD_FONTS.length; i++) {
+      if (x < CARD_FONTS[i].share) return CARD_FONTS[i].id;
+      x -= CARD_FONTS[i].share;
+    }
+    return CARD_FONTS[0].id;
+  }
+
   WK.check = {
     levelProgress: levelProgress,
+    pickFont: pickFont,
     orderFromSetting: orderFromSetting,
     orderReviews: orderReviews,
     normMeaning: normMeaning,
