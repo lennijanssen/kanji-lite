@@ -4,7 +4,7 @@
  * server whether its copy is still current ("no-cache"), so a new version is picked
  * up on the next launch instead of minutes later. Calls to WaniKani are never touched.
  */
-var CACHE = 'kanji-lite-v12';
+var CACHE = 'kanji-lite-v13';
 var SHELL = [
   './',
   'index.html',

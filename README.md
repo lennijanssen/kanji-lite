@@ -48,7 +48,7 @@ The site is served by GitHub Pages from the `gh-pages` branch, which holds a cop
 is shown at the bottom of the home screen):
 
 ```bash
-python3 tools/set_version.py 13
+python3 tools/set_version.py 14
 ```
 
 After committing, send it to the site with:

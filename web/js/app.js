@@ -820,6 +820,24 @@
     // Size the character card so the answer box always sits above the keyboard,
     // also on small phones.
     var pin = null;
+    var nudges = 0;
+    // While a question is open, everything is laid out to fit above the keyboard, so
+    // nothing needs scrolling. The iPhone still slides the page up a little when the
+    // keyboard opens, which pushes the top bar off the screen and leaves a gap above
+    // the keyboard. Put the page back, unless the answer box would then be covered.
+    function holdTop() {
+      var vv = window.visualViewport;
+      if (!q.alive) { if (vv) vv.removeEventListener('scroll', holdTop); return; }
+      if (q.state !== 'asking' || nudges >= 8) return;
+      var moved = Math.max(window.scrollY, vv ? vv.offsetTop : 0);
+      if (moved < 1) return;
+      var visible = vv ? vv.height : window.innerHeight;
+      var boxBottom = el.form.getBoundingClientRect().bottom + window.scrollY;
+      if (boxBottom > visible - 2) return;
+      nudges++;
+      window.scrollTo(0, 0);
+    }
+    if (window.visualViewport) window.visualViewport.addEventListener('scroll', holdTop);
     function fit() {
       if (!q.alive) { if (window.visualViewport) window.visualViewport.removeEventListener('resize', fit); return; }
       var visible = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -828,10 +846,11 @@
       // On its side they sit beside it, so the card may use all the height that
       // the keyboard leaves, but stays compact so the information is close below.
       var h = sideways()
-        ? Math.max(92, Math.min(132, Math.round(visible - top - 8)))
+        ? Math.max(92, Math.min(132, Math.round(visible - top - 4)))
         : Math.max(104, Math.min(230, Math.round(visible - top - 150)));
       el.card.parentNode.parentNode.style.setProperty('--card-h', h + 'px');
       if (pin) pin.update();
+      holdTop();
     }
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
@@ -882,6 +901,10 @@
       updateProgress();
       window.scrollTo(0, 0);
       if (pin) pin.update();
+      // the keyboard may still be on its way up; look again once it has settled
+      nudges = 0;
+      setTimeout(holdTop, 350);
+      setTimeout(holdTop, 900);
       el.input.focus({ preventScroll: true });
       dropPrimer();
     }
