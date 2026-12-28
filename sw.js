@@ -1,9 +1,10 @@
 /*
  * sw.js — service worker. Keeps a copy of the app's own files so it opens instantly
- * and still opens without a connection. It always prefers the network, so a new
- * version is picked up on the next launch. Calls to WaniKani are never touched.
+ * and still opens without a connection. It always prefers the network and asks the
+ * server whether its copy is still current ("no-cache"), so a new version is picked
+ * up on the next launch instead of minutes later. Calls to WaniKani are never touched.
  */
-var CACHE = 'kanji-lite-v9';
+var CACHE = 'kanji-lite-v11';
 var SHELL = [
   './',
   'index.html',
@@ -40,7 +41,7 @@ self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    fetch(req).then(function (res) {
+    fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (cache) { cache.put(req, copy); });
