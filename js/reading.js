@@ -468,7 +468,104 @@
     return shuffle(out.slice(0, size));
   }
 
+  /*
+   * Which reading each kanji of a word uses.
+   *   word      the word as written, e.g. '人口'
+   *   reading   how it is read, e.g. 'じんこう'
+   *   readings  per kanji, its own readings: { '人': [{ reading: 'にん', type: 'onyomi' }, ...] }
+   * Returns one entry per kanji, in order:
+   *   { ch, used, base, type, changed, others }
+   *   used     the kanji's share of this word's reading ('びと' in 人々)
+   *   base     the kanji's own reading it comes from ('ひと'), or '' if two fit
+   *   type     'onyomi' | 'kunyomi' | 'nanori'
+   *   changed  true when the sound shifted inside the word (ひと to びと, がく to がっ)
+   *   others   the kanji's readings this word does not use
+   * Returns null when the word's reading cannot be divided among its kanji with the
+   * readings given (special readings such as 今日 = きょう), or when two ways of dividing
+   * it disagree about the kind of reading. It never guesses.
+   */
+  var VOICED = {
+    'か': 'が', 'き': 'ぎ', 'く': 'ぐ', 'け': 'げ', 'こ': 'ご',
+    'さ': 'ざ', 'し': 'じ', 'す': 'ず', 'せ': 'ぜ', 'そ': 'ぞ',
+    'た': 'だ', 'ち': 'ぢじ', 'つ': 'づず', 'て': 'で', 'と': 'ど',
+    'は': 'ばぱ', 'ひ': 'びぴ', 'ふ': 'ぶぷ', 'へ': 'べぺ', 'ほ': 'ぼぽ'
+  };
+  function soundVariants(reading, first, last) {
+    // [text as it may sound inside a word, number of sound changes]
+    var heads = [[reading, 0]];
+    var v = VOICED[reading[0]];
+    if (!first && v) for (var i = 0; i < v.length; i++) heads.push([v[i] + reading.slice(1), 1]);
+    if (last) return heads;
+    var out = heads.slice();
+    heads.forEach(function (h) {
+      // a final つ, ち, く or き can turn into a small っ before the next sound
+      if (h[0].length > 1 && 'つちくき'.indexOf(h[0][h[0].length - 1]) >= 0) out.push([h[0].slice(0, -1) + 'っ', h[1] + 1]);
+    });
+    return out;
+  }
+  function splitByKanji(word, reading, readings) {
+    var target = toHiragana(String(reading || ''));
+    var chars = [];
+    var i;
+    for (i = 0; i < word.length; i++) {
+      var ch = word[i];
+      if (ch === '々') {
+        if (!chars.length || !chars[chars.length - 1].kanji) return null;
+        chars.push({ kanji: chars[chars.length - 1].kanji, ch: ch });
+      } else if (isKanji(ch)) {
+        if (!readings[ch] || !readings[ch].length) return null;
+        chars.push({ kanji: ch, ch: ch });
+      } else if (isHiragana(ch) || isKatakana(ch)) {
+        chars.push({ kana: toHiragana(ch) });
+      }
+      // anything else (a wave dash, a digit) is not pronounced from kanji: skip it
+    }
+    if (!chars.some(function (c) { return c.kanji; })) return null;
+
+    var found = [];
+    function walk(ci, ri, cost, parts) {
+      if (found.length > 200) return;
+      if (ci === chars.length) {
+        if (ri === target.length) found.push({ cost: cost, parts: parts });
+        return;
+      }
+      var c = chars[ci];
+      if (c.kana) {
+        if (target[ri] === c.kana) walk(ci + 1, ri + 1, cost, parts);
+        return;
+      }
+      readings[c.kanji].forEach(function (r) {
+        var base = toHiragana(r.reading);
+        soundVariants(base, ci === 0, ci === chars.length - 1).forEach(function (v) {
+          if (target.substr(ri, v[0].length) !== v[0]) return;
+          walk(ci + 1, ri + v[0].length, cost + v[1],
+            parts.concat([{ ch: c.ch, kanji: c.kanji, used: v[0], base: base, type: r.type, changed: v[1] > 0 }]));
+        });
+      });
+    }
+    walk(0, 0, 0, []);
+    if (!found.length) return null;
+
+    var best = Math.min.apply(null, found.map(function (f) { return f.cost; }));
+    var top = found.filter(function (f) { return f.cost === best; });
+    var result = top[0].parts.map(function (p) { return { ch: p.ch, kanji: p.kanji, used: p.used, base: p.base, type: p.type, changed: p.changed }; });
+    for (i = 1; i < top.length; i++) {
+      for (var k = 0; k < result.length; k++) {
+        var other = top[i].parts[k];
+        if (other.type !== result[k].type || other.used !== result[k].used) return null;
+        if (other.base !== result[k].base) result[k].base = '';
+      }
+    }
+    result.forEach(function (p) {
+      p.others = readings[p.kanji].filter(function (r) { return toHiragana(r.reading) !== (p.base || p.used); })
+        .map(function (r) { return { reading: r.reading, type: r.type }; });
+      delete p.kanji;
+    });
+    return result;
+  }
+
   WK.reading = {
+    splitByKanji: splitByKanji,
     isKanji: isKanji, hasKanji: hasKanji, toHiragana: toHiragana, kanjiOf: kanjiOf, hash: hash,
     furigana: furigana, slimVocab: slimVocab, endingsFor: endingsFor,
     buildIndex: buildIndex, analyze: analyze,

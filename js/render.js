@@ -116,7 +116,72 @@
     return h + '</section>';
   }
 
-  function readingSection(s, study) {
+  var KIND = { onyomi: "on'yomi", kunyomi: "kun'yomi", nanori: 'nanori' };
+  var KIND_PLAIN = { onyomi: 'Chinese reading', kunyomi: 'Japanese reading', nanori: 'reading used in names' };
+  var KIND_ORDER = ['onyomi', 'kunyomi', 'nanori'];
+
+  // The kanji of a word with their own readings, or null while they are still loading.
+  function kanjiOfWord(s, getSubject) {
+    var out = { list: [], readings: {} };
+    var ids = s.data.component_subject_ids || [];
+    if (!getSubject || !ids.length) return null;
+    for (var i = 0; i < ids.length; i++) {
+      var k = getSubject(ids[i]);
+      if (!k) return null;
+      if (k.object !== 'kanji' || !k.data.characters) continue;
+      out.list.push(k);
+      out.readings[k.data.characters] = (k.data.readings || []).map(function (r) { return { reading: r.reading, type: r.type }; });
+    }
+    return out.list.length ? out : null;
+  }
+  function splitWord(s, getSubject) {
+    if (s.object !== 'vocabulary') return null;
+    var kanji = kanjiOfWord(s, getSubject);
+    return kanji ? WK.reading.splitByKanji(s.data.characters || '', primaryReading(s), kanji.readings) : null;
+  }
+  // "kunyomi" when the answer is one kind of reading throughout, otherwise ''.
+  function readingKind(s, getSubject) {
+    if (s.object === 'kanji') {
+      var wanted = (s.data.readings || []).filter(function (r) { return r.accepted_answer; });
+      var kinds = wanted.map(function (r) { return r.type; }).filter(function (t, i, all) { return all.indexOf(t) === i; });
+      return kinds.length === 1 && KIND[kinds[0]] ? kinds[0] : '';
+    }
+    var parts = splitWord(s, getSubject);
+    if (!parts) return '';
+    return parts.every(function (p) { return p.type === parts[0].type; }) ? parts[0].type : '';
+  }
+  function otherReadings(list) {
+    return list.slice().sort(function (a, b) { return KIND_ORDER.indexOf(a.type) - KIND_ORDER.indexOf(b.type); })
+      .map(function (r) { return '<span lang="ja">' + esc(r.reading) + '</span> ' + esc(KIND[r.type] || ''); }).join(' · ');
+  }
+  // For a word: which reading each of its kanji uses, and that kanji's other readings.
+  function kanjiReadings(s, getSubject) {
+    if (s.object !== 'vocabulary') return '';
+    var kanji = kanjiOfWord(s, getSubject);
+    if (!kanji) return '';
+    var parts = WK.reading.splitByKanji(s.data.characters || '', primaryReading(s), kanji.readings);
+    var h = '<h4>Kanji in this word</h4><div class="kr">';
+    if (parts) {
+      parts.forEach(function (p) {
+        h += '<div class="kr-row"><span class="kr-ch" lang="ja">' + esc(p.ch) + '</span><div class="kr-body">' +
+          '<div class="kr-used"><span class="kr-r" lang="ja">' + esc(p.used) + '</span>' +
+          '<span class="kr-kind">' + esc(KIND[p.type] || '') + (KIND_PLAIN[p.type] ? ' · ' + esc(KIND_PLAIN[p.type]) : '') + '</span></div>' +
+          (p.changed ? '<div class="kr-also">' + (p.base ? 'From <span lang="ja">' + esc(p.base) + '</span>; the' : 'The') + ' sound shifts inside the word.</div>' : '') +
+          (p.others.length ? '<div class="kr-also">Also: ' + otherReadings(p.others) + '</div>' : '') +
+          '</div></div>';
+      });
+    } else {
+      // A special reading: show what the kanji are usually read as, without claiming more.
+      kanji.list.forEach(function (k) {
+        h += '<div class="kr-row"><span class="kr-ch" lang="ja">' + esc(k.data.characters) + '</span><div class="kr-body">' +
+          '<div class="kr-also">Usually: ' + otherReadings(kanji.readings[k.data.characters]) + '</div></div></div>';
+      });
+      h += '<p class="kr-note">This word’s reading is not built from its kanji’s usual readings.</p>';
+    }
+    return h + '</div>';
+  }
+
+  function readingSection(s, study, getSubject) {
     var d = s.data;
     var h = '<section class="card sec sec-reading"><h3 class="sec-title">Reading</h3>';
     if (s.object === 'kanji') {
@@ -134,6 +199,7 @@
       h += '<div class="sec-primary" lang="ja">' +
         (d.readings || []).map(function (x) { return esc(x.reading); }).join('、') + '</div>';
       h += audioButtons(s);
+      h += kanjiReadings(s, getSubject);
     }
     h += block('Reading mnemonic', mnemonic(d.reading_mnemonic));
     h += hint(d.reading_hint);
@@ -222,7 +288,7 @@
     var full = reveal.meaning && readingOk;
     var h = '';
     var meaning = reveal.meaning ? meaningSection(s, opts.study) : '';
-    var reading = hasReading(s) && reveal.reading ? readingSection(s, opts.study) : '';
+    var reading = hasReading(s) && reveal.reading ? readingSection(s, opts.study, opts.getSubject) : '';
     h += opts.first === 'reading' ? reading + meaning : meaning + reading;
     if (reveal.meaning) h += contextSection(s, opts.getSubject, full);
     if (!full) {
@@ -244,6 +310,8 @@
     chip: chip,
     relatedIds: relatedIds,
     firstAudioUrl: firstAudioUrl,
+    readingKind: readingKind,
+    kindName: function (kind) { return KIND[kind] || ''; },
     subjectInfo: subjectInfo
   };
 })(typeof window !== 'undefined' ? window : globalThis);

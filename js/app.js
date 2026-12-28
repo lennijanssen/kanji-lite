@@ -945,13 +945,29 @@
     function showInfo(item, type) {
       var out = infoHtml(item, type);
       el.info.innerHTML = out.html;
-      if (!out.full) return;
-      var missing = R.relatedIds(item.subject).filter(function (id) { return getSubject(id) === undefined; });
+      // Everything revealed: fetch all related items. Only the reading revealed: the
+      // word's kanji are still needed, to say which of their readings it uses.
+      var wanted = out.full ? R.relatedIds(item.subject)
+        : (type === 'reading' ? item.subject.data.component_subject_ids || [] : []);
+      var missing = wanted.filter(function (id) { return getSubject(id) === undefined; });
       if (!missing.length) return;
       var cur = q.cur;
       ensureSubjects(missing).then(function () {
-        if (q.alive && q.cur === cur && q.state === 'answered') el.info.innerHTML = infoHtml(item, type).html;
+        if (!(q.alive && q.cur === cur && q.state === 'answered')) return;
+        el.info.innerHTML = infoHtml(item, type).html;
+        showAnswer(item, type);
       }, noop);
+    }
+
+    // The line under the answer box. After a wrong reading it also says which kind
+    // of reading the answer is, when that is one kind throughout.
+    function showAnswer(item, type) {
+      var correct = q.cur.result === 'correct';
+      el.msg.className = 'q-msg ' + (correct ? 'is-ok' : 'is-bad');
+      if (correct) { el.msg.innerHTML = ''; return; }
+      var kind = type === 'reading' ? R.kindName(R.readingKind(item.subject, getSubject)) : '';
+      el.msg.innerHTML = 'Answer: <b' + (type === 'reading' ? ' lang="ja"' : '') + '>' + esc(answersText(item, type)) + '</b>' +
+        (kind ? ' <span class="q-kind">' + esc(kind) + '</span>' : '');
     }
 
     function completeItem(item) {
@@ -1007,8 +1023,7 @@
       else { item.wrong[type]++; q.stats.incorrect++; }
 
       el.form.classList.add(correct ? 'is-correct' : 'is-incorrect');
-      el.msg.className = 'q-msg ' + (correct ? 'is-ok' : 'is-bad');
-      el.msg.innerHTML = correct ? '' : 'Answer: <b' + (type === 'reading' ? ' lang="ja"' : '') + '>' + esc(answersText(item, type)) + '</b>';
+      showAnswer(item, type);
 
       if (correct && isComplete(item)) completeItem(item);
       showInfo(item, type);
