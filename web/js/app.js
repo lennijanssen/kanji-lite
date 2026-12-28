@@ -169,6 +169,37 @@
   }
 
   /*
+   * Updates. A phone keeps a home-screen app open in the background for days, so the
+   * page would otherwise never be loaded again. Whenever the app comes back to the
+   * front or shows the home screen, it asks the server which version is current and
+   * reloads itself if that is newer. It never reloads in the middle of a session.
+   */
+  var VERSION = (document.querySelector('meta[name="app-version"]') || {}).content || '';
+  var newerVersion = '', lastUpdateCheck = 0;
+  function applyUpdate() {
+    if (!newerVersion || (S.screen !== 'home' && S.screen !== 'connect')) return;
+    try {
+      // Reload at most once per ten minutes for the same version, in case the server
+      // still hands out the old page.
+      var tried = JSON.parse(sessionStorage.getItem('kl_update_try') || 'null');
+      if (tried && tried.v === newerVersion && Date.now() - tried.t < 600000) return;
+      sessionStorage.setItem('kl_update_try', JSON.stringify({ v: newerVersion, t: Date.now() }));
+    } catch (e) { return; }
+    location.reload();
+  }
+  function checkForUpdate() {
+    applyUpdate();
+    if (!VERSION || !window.fetch || Date.now() - lastUpdateCheck < 60000) return;
+    lastUpdateCheck = Date.now();
+    fetch('index.html', { cache: 'no-store' }).then(function (res) {
+      return res.ok ? res.text() : '';
+    }).then(function (html) {
+      var m = /<meta name="app-version" content="(\d+)"/.exec(html);
+      if (m && m[1] !== VERSION) { newerVersion = m[1]; applyUpdate(); }
+    }).catch(noop);
+  }
+
+  /*
    * Keeps the item in view while the information under it is scrolled: the card
    * sticks to the top and collapses to a slim strip. Its place in the layout keeps
    * its size (only the visible part and the characters change), so the page does
@@ -365,10 +396,12 @@
           '<p class="muted small home-note" id="h-note">&nbsp;</p>' +
           '<div id="h-sync"></div>' +
         '</div>' +
-        '<footer class="home-foot">' + (S.demo ? 'Demo mode · made-up data · ' : '') + 'Unofficial third-party app for WaniKani</footer>' +
+        '<footer class="home-foot">' + (S.demo ? 'Demo mode · made-up data · ' : '') + 'Unofficial third-party app for WaniKani' +
+          (VERSION ? ' · v' + esc(VERSION) : '') + '</footer>' +
       '</main>');
 
     $('#h-menu').addEventListener('click', showMenu);
+    checkForUpdate();
     $('#h-reviews').addEventListener('click', startReviews);
     $('#h-lessons').addEventListener('click', startLessons);
     $('#h-reading').addEventListener('click', startReading);
@@ -1023,7 +1056,9 @@
 
   window.addEventListener('online', function () { WK.outbox.flush(); });
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && S.screen === 'home') refreshHome();
+    if (document.visibilityState !== 'visible') return;
+    checkForUpdate();
+    if (S.screen === 'home') refreshHome();
   });
 
   function boot() {

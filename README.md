@@ -44,7 +44,14 @@ python3 run_local.py --phone
 ## Publishing a new version
 
 The site is served by GitHub Pages from the `gh-pages` branch, which holds a copy of the
-`web/` folder. After committing changes, send them to the site with:
+`web/` folder. Before committing a change, give it the next version number (the current one
+is shown at the bottom of the home screen):
+
+```bash
+python3 tools/set_version.py 11
+```
+
+After committing, send it to the site with:
 
 ```bash
 git push origin main
@@ -54,8 +61,9 @@ git push origin main
 git subtree push --prefix web origin gh-pages
 ```
 
-The page updates about a minute later. On the iPhone, close and reopen the app twice to get
-the new version (the first launch fetches it, the second shows it).
+The page updates about a minute later. The app checks for a newer version whenever it comes
+to the front or shows the home screen, and reloads itself (never in the middle of a session).
+The version number at the bottom of the home screen tells you which one is running.
 
 ## What is where
 
