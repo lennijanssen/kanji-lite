@@ -213,14 +213,17 @@
   /**
    * opts.reveal = { meaning: bool, reading: bool } — what may be shown without
    * giving away an answer that is still to be asked. Lessons reveal everything.
+   * opts.first = 'reading' puts the Reading section above Meaning (used when the
+   * question was about the reading, so its answer is visible without scrolling).
    */
   function subjectInfo(s, opts) {
     var reveal = opts.reveal || { meaning: true, reading: true };
     var readingOk = !hasReading(s) || reveal.reading;
     var full = reveal.meaning && readingOk;
     var h = '';
-    if (reveal.meaning) h += meaningSection(s, opts.study);
-    if (hasReading(s) && reveal.reading) h += readingSection(s, opts.study);
+    var meaning = reveal.meaning ? meaningSection(s, opts.study) : '';
+    var reading = hasReading(s) && reveal.reading ? readingSection(s, opts.study) : '';
+    h += opts.first === 'reading' ? reading + meaning : meaning + reading;
     if (reveal.meaning) h += contextSection(s, opts.getSubject, full);
     if (!full) {
       h += '<p class="info-note">The ' + (reveal.meaning ? 'reading' : 'meaning') +

@@ -94,6 +94,8 @@ the new version (the first launch fetches it, the second shows it).
   wrong, as on WaniKani; there is no way to take it back.
 - After the first half of an item (say the meaning), only that half's information is shown,
   so the other answer is not given away. Everything shows once both are answered.
+- The section you were asked about comes first: after a reading question, Reading is above
+  Meaning.
 - Only levels your subscription allows are loaded.
 
 ## Reading
