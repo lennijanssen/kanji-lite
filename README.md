@@ -93,6 +93,9 @@ the new version (the first launch fetches it, the second shows it).
 - **Phone held sideways**: the question and the answer box sit on the left and the item on
   the right, so both stay above the keyboard. In lessons the information scrolls on the left
   while the item stays put on the right. The home buttons line up in a row.
+- **Item stays on top**: when you scroll down to read the information after an answer, the
+  item card sticks to the top and shrinks to a slim strip. Scrolling also puts the keyboard
+  away. Lessons do the same when the phone is upright.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,

@@ -168,6 +168,63 @@
     return !!(window.matchMedia && window.matchMedia(PHONE_LANDSCAPE).matches);
   }
 
+  /*
+   * Keeps the item in view while the information under it is scrolled: the card
+   * sticks to the top and collapses to a slim strip. Its place in the layout keeps
+   * its size (only the visible part and the characters change), so the page does
+   * not jump. isOn() says whether pinning applies right now; onScrolled() is told
+   * once the page has been scrolled a little.
+   */
+  function pinCard(card, isOn, onScrolled) {
+    var chars = card.querySelector('.q-chars');
+    var screen = card.parentNode;
+    var queued = false, done = false;
+    function reset() {
+      card.style.clipPath = '';
+      chars.style.transform = '';
+      screen.style.removeProperty('--pin-p');
+    }
+    function update() {
+      queued = false;
+      if (done) return;
+      if (!card.isConnected) { stop(); return; }
+      var on = !!isOn();
+      screen.classList.toggle('is-pinned', on);
+      if (!on) { reset(); return; }
+      var full = card.offsetHeight;
+      var slim = sideways() ? 48 : 64;
+      var bar = card.previousElementSibling;
+      var gap = parseFloat(getComputedStyle(screen).rowGap) || 0;
+      var stick = parseFloat(getComputedStyle(card).top) || 0;
+      // Scroll position at which the card reaches the top and starts to collapse.
+      var start = (bar ? bar.offsetTop + bar.offsetHeight + gap : card.offsetTop) - stick;
+      var p = full > slim ? Math.max(0, Math.min(1, (window.scrollY - start) / (full - slim))) : 0;
+      if (onScrolled && window.scrollY > 24) onScrolled();
+      if (!p) { reset(); return; }
+      var middle = chars.offsetTop + chars.offsetHeight / 2;
+      var small = Math.min(1, (slim - 14) / Math.max(chars.offsetHeight, 1));
+      card.style.clipPath = 'inset(0 0 ' + (p * (full - slim)).toFixed(1) + 'px 0 round ' +
+        getComputedStyle(card).borderTopLeftRadius + ')';
+      chars.style.transform = 'translateY(' + (p * (slim / 2 - middle)).toFixed(1) + 'px) scale(' +
+        (1 - p * (1 - small)).toFixed(3) + ')';
+      screen.style.setProperty('--pin-p', p.toFixed(3));
+    }
+    function later() {
+      if (queued || done) return;
+      queued = true;
+      (window.requestAnimationFrame || setTimeout)(update);
+    }
+    function stop() {
+      done = true;
+      window.removeEventListener('scroll', later);
+      window.removeEventListener('resize', later);
+    }
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    update();
+    return { update: update, stop: stop };
+  }
+
   function primeKeyboard() {
     if (primer || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
     primer = document.createElement('input');
@@ -604,6 +661,7 @@
         '</div>' +
       '</main>');
 
+    pinCard($('.lesson .hero'), function () { return !sideways(); });
     $('#l-close').addEventListener('click', goHome);
     if (index > 0) $('#l-prev').addEventListener('click', function () { showLesson(batch, index - 1, extras); });
     $('#l-next').addEventListener('click', function () {
@@ -686,6 +744,7 @@
 
     // Size the character card so the answer box always sits above the keyboard,
     // also on small phones.
+    var pin = null;
     function fit() {
       if (!q.alive) { if (window.visualViewport) window.visualViewport.removeEventListener('resize', fit); return; }
       var visible = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -696,7 +755,8 @@
       var h = sideways()
         ? Math.max(92, Math.min(132, Math.round(visible - top - 8)))
         : Math.max(104, Math.min(230, Math.round(visible - top - 150)));
-      el.card.style.setProperty('--card-h', h + 'px');
+      el.card.parentNode.style.setProperty('--card-h', h + 'px');
+      if (pin) pin.update();
     }
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
 
@@ -746,6 +806,7 @@
       q.state = 'asking';
       updateProgress();
       window.scrollTo(0, 0);
+      if (pin) pin.update();
       el.input.focus({ preventScroll: true });
       dropPrimer();
     }
@@ -855,6 +916,7 @@
       showInfo(item, type);
       el.bottom.hidden = false;
       updateProgress();
+      if (pin) pin.update();
 
       if (correct && type === 'reading' && cfg.kind === 'reviews' &&
           S.user && S.user.preferences && S.user.preferences.reviews_autoplay_audio) {
@@ -900,6 +962,11 @@
     });
 
     fit();
+    // Once answered, the item stays on top in a slim form while the information is
+    // scrolled. Scrolling also puts the keyboard away: there is something to read.
+    pin = pinCard(el.card, function () { return q.alive && q.state === 'answered'; }, function () {
+      if (document.activeElement === el.input) el.input.blur();
+    });
     q.onEnter = function () {
       if (q.state === 'answered') advance(); else if (q.state === 'waiting') ask();
     };
