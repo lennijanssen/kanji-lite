@@ -207,12 +207,12 @@
   }
 
   // The typefaces a quiz item can be drawn in, and how often each (shares add up to 100).
-  // noto = the app's main font; hira = the iPhone's own print font.
+  // hira = Hiragino Sans, the app's main font; noto = Noto Sans JP, the font WaniKani uses.
   var CARD_FONTS = [
-    { id: 'noto', share: 70 },
+    { id: 'hira', share: 60 },
+    { id: 'noto', share: 20 },
     { id: 'mincho', share: 10 },
-    { id: 'brush', share: 10 },
-    { id: 'hira', share: 10 }
+    { id: 'brush', share: 10 }
   ];
   // r: a random number from 0 up to (not including) 1.
   function pickFont(r) {

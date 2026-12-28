@@ -1047,7 +1047,7 @@
       item.font = null; // a fresh draw the next time this item comes up
       var text = fontText(item);
       el.chars.removeAttribute('data-font');
-      if (id !== 'noto') {
+      if (id !== 'hira') { // hira is the card's normal font
         if (fontReady(id, text)) el.chars.setAttribute('data-font', id);
         else {
           var cur = q.cur;
