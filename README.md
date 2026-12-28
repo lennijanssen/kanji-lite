@@ -90,6 +90,11 @@ the new version (the first launch fetches it, the second shows it).
   short quiz. An item counts as learned once its quiz answers are right.
 - **Typing**: romaji becomes kana as you type, as on WaniKani (`nn` → ん, capitals → katakana).
   A Japanese keyboard works too.
+- **Phone held sideways**: the question and the answer box sit on the left and the item on
+  the right, so both stay above the keyboard. In lessons the information scrolls on the left
+  while the item stays put on the right. The home buttons line up in a row.
+- **Stage change**: when a review item is finished, a badge in the new stage's colour rises
+  into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,
   the box shakes and says so; it does not count as wrong.
 - **Wrong answer**: shows the correct answer and the item's information. It counts as

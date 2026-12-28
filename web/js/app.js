@@ -162,6 +162,12 @@
   // before the answer box exists, so on tap we focus an invisible box right away and
   // hand the keyboard over to the real answer box once it is on screen.
   var primer = null;
+  // A phone held sideways. Keep in step with the landscape block in styles.css.
+  var PHONE_LANDSCAPE = '(orientation: landscape) and (max-height: 540px) and (min-width: 560px)';
+  function sideways() {
+    return !!(window.matchMedia && window.matchMedia(PHONE_LANDSCAPE).matches);
+  }
+
   function primeKeyboard() {
     if (primer || !window.matchMedia || !window.matchMedia('(pointer: coarse)').matches) return;
     primer = document.createElement('input');
@@ -647,12 +653,14 @@
           '<div class="q-chars" id="q-chars"></div>' +
           '<div class="q-srs" id="q-srs" hidden></div>' +
         '</section>' +
+        '<div class="q-side">' +
         '<div class="q-prompt" id="q-prompt"></div>' +
         '<form class="q-form" id="q-form" autocomplete="off">' +
           '<input class="q-input" id="q-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-label="Your answer">' +
           '<button type="submit" class="q-go" id="q-go" aria-label="Submit answer">' + ICON.arrow + '</button>' +
         '</form>' +
         '<p class="q-msg" id="q-msg" aria-live="polite"></p>' +
+        '</div>' +
         '<div class="info" id="q-info"></div>' +
         '<div class="bottom-bar" id="q-bottom" hidden>' +
           '<button type="button" class="btn btn-primary btn-grow" id="q-next">Next</button>' +
@@ -682,7 +690,12 @@
       if (!q.alive) { if (window.visualViewport) window.visualViewport.removeEventListener('resize', fit); return; }
       var visible = window.visualViewport ? window.visualViewport.height : window.innerHeight;
       var top = el.card.getBoundingClientRect().top + window.scrollY;
-      var h = Math.max(104, Math.min(230, Math.round(visible - top - 150)));
+      // Upright, the question and answer box sit under the card and need 150px.
+      // On its side they sit beside it, so the card may use all the height that
+      // the keyboard leaves, but stays compact so the information is close below.
+      var h = sideways()
+        ? Math.max(92, Math.min(132, Math.round(visible - top - 8)))
+        : Math.max(104, Math.min(230, Math.round(visible - top - 150)));
       el.card.style.setProperty('--card-h', h + 'px');
     }
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit);
