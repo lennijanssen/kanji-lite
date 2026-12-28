@@ -90,6 +90,8 @@ the new version (the first launch fetches it, the second shows it).
   short quiz. An item counts as learned once its quiz answers are right.
 - **Typing**: romaji becomes kana as you type, as on WaniKani (`nn` → ん, capitals → katakana).
   A Japanese keyboard works too.
+- **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,
+  the box shakes and says so; it does not count as wrong.
 - **Wrong answer**: shows the correct answer and the item's information. It counts as
   wrong, as on WaniKani; there is no way to take it back.
 - After the first half of an item (say the meaning), only that half's information is shown,
