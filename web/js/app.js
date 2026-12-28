@@ -163,6 +163,18 @@
    * It is not a recording: the browser builds it from a few fading waves each time,
    * so there is no sound file to download.
    */
+  // Whether the reading is spoken by itself: after a reading answer in reviews, and on
+  // a lesson page. The menu switch decides once it has been used; until then the app
+  // follows the autoplay settings of the WaniKani account. kind: 'reviews' | 'lessons'.
+  var VOICE_KEY = 'kl_voice';
+  function voiceOn(kind) {
+    var own = null;
+    try { own = localStorage.getItem(VOICE_KEY); } catch (e) {}
+    if (own === 'on' || own === 'off') return own === 'on';
+    var prefs = (S.user && S.user.preferences) || {};
+    return !!prefs[(kind || 'reviews') + '_autoplay_audio'];
+  }
+
   var SOUND_KEY = 'kl_sound';
   var actx = null, soundOut = null;
   function soundOn() {
@@ -646,6 +658,8 @@
         '</select></label>' +
         '<label class="sheet-opt"><span>Sound for a correct answer</span>' +
           '<input type="checkbox" class="switch" id="m-sound"' + (soundOn() ? ' checked' : '') + '></label>' +
+        '<label class="sheet-opt"><span>Speak the reading automatically</span>' +
+          '<input type="checkbox" class="switch" id="m-voice"' + (voiceOn('reviews') ? ' checked' : '') + '></label>' +
         '<button type="button" class="btn btn-secondary btn-block" data-act="refresh">Refresh</button>' +
         (S.demo
           ? '<button type="button" class="btn btn-secondary btn-block" data-act="signout">Leave demo</button>'
@@ -663,6 +677,10 @@
     sound.addEventListener('change', function () {
       try { localStorage.setItem(SOUND_KEY, sound.checked ? 'on' : 'off'); } catch (e) {}
       playCorrect(); // lets you hear it when switching it on
+    });
+    var voice = sheet.querySelector('#m-voice');
+    voice.addEventListener('change', function () {
+      try { localStorage.setItem(VOICE_KEY, voice.checked ? 'on' : 'off'); } catch (e) {}
     });
     sheet.addEventListener('click', function (ev) {
       var act = ev.target.getAttribute && ev.target.getAttribute('data-act');
@@ -886,7 +904,7 @@
       if (S.screen === 'lesson' && el && shownFor === subject.id && el.isConnected) el.innerHTML = infoHtml();
     });
 
-    if (S.user && S.user.preferences && S.user.preferences.lessons_autoplay_audio) play(R.firstAudioUrl(subject));
+    if (voiceOn('lessons')) play(R.firstAudioUrl(subject));
   }
 
   function startLessonQuiz(batch) {
@@ -1210,7 +1228,7 @@
       if (pin) pin.update();
 
       if (correct && type === 'reading' && cfg.kind === 'reviews' &&
-          S.user && S.user.preferences && S.user.preferences.reviews_autoplay_audio) {
+          voiceOn('reviews')) {
         play(R.firstAudioUrl(subject));
       }
       // A wrong answer is something to read: put the keyboard away.
