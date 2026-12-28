@@ -219,7 +219,7 @@
   function chipGroup(title, ids, getSubject, limit) {
     if (!ids || !ids.length) return '';
     var shown = limit ? ids.slice(0, limit) : ids;
-    var h = '<h4>' + esc(title) + '</h4><div class="chips">';
+    var h = (title ? '<h4 lang="ja">' + esc(title) + '</h4>' : '') + '<div class="chips">';
     var count = 0;
     shown.forEach(function (id) {
       var s = getSubject(id);
@@ -241,6 +241,36 @@
       .concat(d.component_subject_ids || [])
       .concat(d.visually_similar_subject_ids || [])
       .concat((d.amalgamation_subject_ids || []).slice(0, AMALGAMATION_LIMIT));
+  }
+
+  // The kanji whose look-alikes are listed for this item: the kanji itself, or each
+  // kanji of a word (those are only known once the word's kanji have been loaded).
+  function lookalikeGroups(s, getSubject) {
+    if (s.object === 'kanji') return [{ ch: s.data.characters, ids: s.data.visually_similar_subject_ids || [] }];
+    if (s.object !== 'vocabulary') return [];
+    var out = [];
+    (s.data.component_subject_ids || []).forEach(function (id) {
+      var k = getSubject(id);
+      if (k && k.object === 'kanji') out.push({ ch: k.data.characters, ids: k.data.visually_similar_subject_ids || [] });
+    });
+    return out;
+  }
+
+  function lookalikeIds(s, getSubject) {
+    var ids = [];
+    lookalikeGroups(s, getSubject).forEach(function (g) { ids = ids.concat(g.ids); });
+    return ids;
+  }
+
+  // Always the last section. It names other kanji only, so it gives no answer away.
+  function lookalikeSection(s, getSubject) {
+    var body = '';
+    var isWord = s.object === 'vocabulary';
+    lookalikeGroups(s, getSubject).forEach(function (g) {
+      body += chipGroup(isWord ? g.ch + ' looks like' : '', g.ids, getSubject);
+    });
+    if (!body) return '';
+    return '<section class="card sec sec-similar"><h3 class="sec-title">Look-alike kanji</h3>' + body + '</section>';
   }
 
   function sentences(s) {
@@ -266,7 +296,6 @@
         body += chipGroup('Found in kanji', d.amalgamation_subject_ids, getSubject, AMALGAMATION_LIMIT);
       } else if (s.object === 'kanji') {
         body += chipGroup('Radicals', d.component_subject_ids, getSubject);
-        body += chipGroup('Visually similar kanji', d.visually_similar_subject_ids, getSubject);
         body += chipGroup('Found in vocabulary', d.amalgamation_subject_ids, getSubject, AMALGAMATION_LIMIT);
       } else if (s.object === 'vocabulary') {
         body += chipGroup('Kanji in this word', d.component_subject_ids, getSubject);
@@ -295,6 +324,7 @@
       h += '<p class="info-note">The ' + (reveal.meaning ? 'reading' : 'meaning') +
         ' and the rest appear once you have answered that part too.</p>';
     }
+    h += lookalikeSection(s, opts.getSubject);
     return h;
   }
 
@@ -308,6 +338,7 @@
     charsHtml: charsHtml,
     mnemonic: mnemonic,
     chip: chip,
+    lookalikeIds: lookalikeIds,
     relatedIds: relatedIds,
     firstAudioUrl: firstAudioUrl,
     readingKind: readingKind,

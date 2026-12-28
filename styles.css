@@ -209,6 +209,15 @@ p { margin: 0; }
 .home-note { text-align: center; min-height: 21px; }
 .home-foot { text-align: center; color: var(--text-3); font-size: 12px; }
 
+/* level progress: how many of the level's kanji have reached Guru; the tick is the 90% needed to level up */
+.level { padding: 4px 6px 0; }
+.level-head { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-2); }
+.level-head span:first-child { color: var(--text); font-weight: 600; }
+.level-bar { position: relative; height: 10px; margin: 8px 0 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); }
+.level-fill { height: 100%; min-width: 0; border-radius: 5px; background: var(--kanji); }
+.level-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, 0.75); }
+.level-note { margin: 0; font-size: 13px; color: var(--text-3); }
+
 .big-btn {
   display: flex; align-items: center; justify-content: space-between;
   width: 100%;
@@ -851,7 +860,7 @@ p { margin: 0; }
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
     align-content: center; gap: 12px; padding-bottom: 0;
   }
-  .home-center > .hello, .home-center > .home-note, .home-center > #h-sync { grid-column: 1 / -1; }
+  .home-center > .hello, .home-center > .home-note, .home-center > #h-sync, .home-center > .level { grid-column: 1 / -1; }
   .big-btn { min-height: 84px; padding: 0 16px 0 24px; font-size: 23px; }
   @media (max-width: 700px) {
     .big-btn { min-height: 72px; padding: 0 10px 0 16px; font-size: 20px; }

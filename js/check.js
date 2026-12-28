@@ -184,7 +184,30 @@
       .map(function (x) { return x.a; });
   }
 
+  /**
+   * How far the current level has got. subjects: the level's radicals and kanji;
+   * assignments: the learner's assignments for them. An item counts as passed once
+   * it has reached Guru at any time. WaniKani levels up when 90% of the kanji have passed.
+   */
+  function levelProgress(subjects, assignments) {
+    var passed = {};
+    (assignments || []).forEach(function (a) {
+      if (a.data && a.data.passed_at) passed[a.data.subject_id] = true;
+    });
+    var out = { kanji: { total: 0, passed: 0 }, radical: { total: 0, passed: 0 } };
+    (subjects || []).forEach(function (s) {
+      var bucket = out[s.object];
+      if (!bucket || (s.data && s.data.hidden_at)) return;
+      bucket.total++;
+      if (passed[s.id]) bucket.passed++;
+    });
+    out.needed = Math.ceil(out.kanji.total * 0.9);
+    out.toGo = Math.max(0, out.needed - out.kanji.passed);
+    return out;
+  }
+
   WK.check = {
+    levelProgress: levelProgress,
     orderFromSetting: orderFromSetting,
     orderReviews: orderReviews,
     normMeaning: normMeaning,
