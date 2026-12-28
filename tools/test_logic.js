@@ -159,7 +159,7 @@ eq(check.nextSrsStage(5, 1), 3, 'srs down guru 1 wrong');
 eq(check.nextSrsStage(8, 3), 4, 'srs down enlightened 3 wrong');
 eq(check.nextSrsStage(1, 5), 1, 'srs floor');
 eq(check.nextSrsStage(8, 0), 9, 'burn');
-eq(check.srsName(5), 'Guru 1', 'srs name');
+eq([1, 4, 5, 6, 7, 8, 9].map(check.srsName).join(','), 'Apprentice,Apprentice,Guru,Guru,Master,Enlightened,Burned', 'srs names are categories without numbers');
 
 
 /* ---------------- reading.js ---------------- */
