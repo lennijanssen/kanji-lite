@@ -766,7 +766,7 @@
       };
       return {
         full: reveal.meaning && (!item.need.reading || reveal.reading),
-        html: R.subjectInfo(item.subject, { reveal: reveal, study: S.study[item.sid], getSubject: getSubject })
+        html: R.subjectInfo(item.subject, { reveal: reveal, first: type, study: S.study[item.sid], getSubject: getSubject })
       };
     }
 
