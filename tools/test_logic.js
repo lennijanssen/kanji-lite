@@ -120,6 +120,39 @@ eq(Rd(kata, 'びーだま'), 'correct', 'hiragana typed for katakana');
 eq(Rd(kata, 'bi-dama'), 'correct', 'romaji long vowel');
 
 // --- SRS
+// ---- review order ----
+(function () {
+  var ok = function (cond, label) { eq(!!cond, true, label); };
+  var mk = function (id, stage) { return { id: id, data: { srs_stage: stage } }; };
+  var list = [mk(1, 7), mk(2, 2), mk(3, 5), mk(4, 1), mk(5, 8), mk(6, 2), mk(7, 4), mk(8, 6), mk(9, 1), mk(10, 5)];
+  var stages = function (l) { return l.map(function (a) { return a.data.srs_stage; }).join(''); };
+  var ids = function (l) { return l.map(function (a) { return a.id; }).join(','); };
+  var seeded = function () { var x = 7; return function () { x = (x * 16807) % 2147483647; return x / 2147483647; }; };
+
+  eq(stages(check.orderReviews(list, 'srs')), '1122455678', 'srs: lowest stage first');
+  eq(ids(check.orderReviews(list, 'levels')), '1,2,3,4,5,6,7,8,9,10', 'levels: delivery order kept');
+  var app = check.orderReviews(list, 'apprentice');
+  ok(app.slice(0, 5).every(function (a) { return a.data.srs_stage <= 4; }) && app.slice(5).every(function (a) { return a.data.srs_stage > 4; }), 'apprentice: stages 1-4 first');
+  eq(check.orderReviews(list, 'shuffled').length, 10, 'shuffled keeps every item');
+  eq(ids(check.orderReviews(list, 'shuffled').slice().sort(function (a, b) { return a.id - b.id; })), '1,2,3,4,5,6,7,8,9,10', 'shuffled loses and repeats nothing');
+  eq(ids(list), '1,2,3,4,5,6,7,8,9,10', 'the list passed in is not changed');
+  ok(ids(check.orderReviews(list, 'shuffled', seeded())) !== ids(list), 'shuffled really reorders');
+  // same stage is random, not always in delivery order
+  var firsts = {};
+  for (var n = 0; n < 40; n++) firsts[check.orderReviews(list, 'srs')[0].id] = true;
+  ok(firsts[4] && firsts[9] && Object.keys(firsts).length === 2, 'srs: items of one stage come in random order');
+  var rest = {};
+  for (n = 0; n < 60; n++) rest[check.orderReviews(list, 'apprentice')[5].data.srs_stage] = true;
+  ok(Object.keys(rest).length > 1, 'apprentice: the rest is shuffled, not sorted');
+
+  eq(check.orderFromSetting('shuffled'), 'shuffled', 'setting: shuffled');
+  eq(check.orderFromSetting('lower_levels_first'), 'levels', 'setting: lower levels');
+  eq(check.orderFromSetting('lower_srs_stages_first'), 'srs', 'setting: srs by name');
+  eq(check.orderFromSetting('apprentice_first'), 'apprentice', 'setting: apprentice by name');
+  eq(check.orderFromSetting(undefined), 'shuffled', 'setting: missing means shuffled');
+  eq(check.orderFromSetting('something_new'), 'shuffled', 'setting: unknown means shuffled');
+})();
+
 eq(check.nextSrsStage(4, 0), 5, 'srs up');
 eq(check.nextSrsStage(4, 1), 3, 'srs down apprentice');
 eq(check.nextSrsStage(5, 1), 3, 'srs down guru 1 wrong');

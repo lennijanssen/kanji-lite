@@ -148,7 +148,44 @@
     return 'burned';
   }
 
+  /*
+   * The order reviews are asked in.
+   *   mode  'shuffled' | 'srs' | 'apprentice' | 'levels'
+   *   srs         lowest SRS stage first, random within a stage
+   *   apprentice  Apprentice items first, everything else random
+   *   levels      as WaniKani delivers them (the order the items were unlocked)
+   * WaniKani's website offers these four; its API documents only two values for the
+   * setting, so the other two are recognised by name in case it reports them.
+   */
+  function orderFromSetting(value) {
+    var v = String(value || '').toLowerCase();
+    if (v === 'lower_levels_first') return 'levels';
+    if (v.indexOf('apprentice') >= 0) return 'apprentice';
+    if (v.indexOf('srs') >= 0) return 'srs';
+    return 'shuffled';
+  }
+  function orderReviews(assignments, mode, random) {
+    var rnd = random || Math.random;
+    var list = assignments.slice();
+    if (mode === 'levels') return list;
+    for (var i = list.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    if (mode !== 'srs' && mode !== 'apprentice') return list;
+    var rank = function (a) {
+      var stage = a.data.srs_stage;
+      return mode === 'srs' ? stage : (stage <= 4 ? 0 : 1);
+    };
+    // decorate with the shuffled position so equal ranks keep their random order
+    return list.map(function (a, at) { return { a: a, at: at }; })
+      .sort(function (x, y) { return rank(x.a) - rank(y.a) || x.at - y.at; })
+      .map(function (x) { return x.a; });
+  }
+
   WK.check = {
+    orderFromSetting: orderFromSetting,
+    orderReviews: orderReviews,
     normMeaning: normMeaning,
     levenshtein: levenshtein,
     evaluateMeaning: evaluateMeaning,
