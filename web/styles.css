@@ -371,14 +371,20 @@ p { margin: 0; }
 .hero-meaning { font-size: 24px; font-weight: 600; margin-top: 6px; }
 
 /* ---------- item stays on top while the information scrolls ----------
- * pinCard() in app.js adds .is-pinned and drives --pin-p from 0 (full card) to 1
- * (slim strip) as the page scrolls. The card collapses by clipping, not by changing
- * its height, so nothing below it moves.
+ * The card sits in a slot that keeps its full size in the layout. To collapse, the
+ * slot (a window with hidden overflow) slides up while the card inside slides down
+ * by the same amount, so the card stays put and the window's lower edge cuts it
+ * shorter. Nothing below moves and nothing has to be redrawn.
+ * pinCard() in app.js adds .is-pinned and measures the distances (--pin-...).
+ * With .pin-css the browser ties the movement to the scroll position itself;
+ * otherwise app.js moves things from the scroll event and sets --pin-p (0 to 1).
  */
-.is-pinned > .q-card {
+.q-slot { border-radius: 28px; }
+.is-pinned > .q-slot {
   position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 4;
+  overflow: hidden;
 }
-.is-pinned > .q-card > :not(.q-chars) { opacity: calc(1 - var(--pin-p, 0) * 2); }
+.is-pinned > .q-slot > .q-card > :not(.q-chars) { opacity: calc(1 - var(--pin-p, 0) * 2); }
 /* hides the text that scrolls past above and behind the strip */
 .is-pinned::before {
   content: ""; position: fixed; top: 0; left: 0; right: 0; z-index: 3;
@@ -386,6 +392,43 @@ p { margin: 0; }
   background: linear-gradient(180deg, var(--bg) 72%, rgba(6, 7, 10, 0));
   opacity: var(--pin-p, 0);
   pointer-events: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .pin-css > .q-slot,
+  .pin-css > .q-slot > .q-card,
+  .pin-css > .q-slot > .q-card > .q-chars,
+  .pin-css::before {
+    animation: linear both;
+    animation-timeline: scroll(root block);
+    animation-range: var(--pin-from, 0px) var(--pin-to, 1px);
+  }
+  .pin-css > .q-slot { animation-name: pin-window; }
+  .pin-css > .q-slot > .q-card { animation-name: pin-card; }
+  .pin-css > .q-slot > .q-card > .q-chars { animation-name: pin-chars; }
+  .pin-css::before { animation-name: pin-shade; }
+  /* the label, the stage badge and the lesson's extra lines are gone by half-way */
+  .pin-css > .q-slot > .q-card > :not(.q-chars) {
+    animation: pin-fade linear both;
+    animation-timeline: scroll(root block);
+    animation-range: var(--pin-from, 0px) var(--pin-mid, 1px);
+  }
+  /* the badge keeps its entrance; listed last, it has the say while it plays */
+  .pin-css > .q-slot > .q-card > .q-srs.is-up {
+    animation: pin-fade linear both, srs-up 0.75s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+    animation-timeline: scroll(root block), auto;
+    animation-range: var(--pin-from, 0px) var(--pin-mid, 1px), normal;
+  }
+  .pin-css > .q-slot > .q-card > .q-srs.is-down {
+    animation: pin-fade linear both, srs-down 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+    animation-timeline: scroll(root block), auto;
+    animation-range: var(--pin-from, 0px) var(--pin-mid, 1px), normal;
+  }
+  @keyframes pin-window { to { transform: translateY(calc(-1 * var(--pin-c, 0px))); } }
+  @keyframes pin-card { to { transform: translateY(var(--pin-c, 0px)); } }
+  @keyframes pin-chars { to { transform: translateY(var(--pin-dy, 0px)) scale(var(--pin-s, 1)); } }
+  @keyframes pin-fade { to { opacity: 0; } }
+  @keyframes pin-shade { from { opacity: 0; } to { opacity: 1; } }
 }
 
 /* ---------- question + answer ---------- */
@@ -690,8 +733,8 @@ p { margin: 0; }
   .quiz .topbar { grid-column: 1 / -1; grid-row: 1; }
   /* The card's cell also covers the information row, so that it can stay stuck to
      the top while the information scrolls; it only fills the top of that cell. */
+  .quiz .q-slot { grid-column: 2; grid-row: 2 / 4; align-self: start; border-radius: 22px; }
   .quiz .q-card {
-    grid-column: 2; grid-row: 2 / 4; align-self: start;
     min-height: 0; height: var(--card-h, 116px);
     padding: 26px 14px 10px;
     border-radius: 22px;
@@ -732,11 +775,12 @@ p { margin: 0; }
     column-gap: 14px; row-gap: 10px;
   }
   .lesson .topbar { grid-area: top; }
-  .lesson .hero {
+  .lesson .q-slot {
     grid-area: item; align-self: start;
     position: sticky; top: calc(env(safe-area-inset-top, 0px) + 6px); z-index: 4;
-    padding: 30px 14px 16px; border-radius: 22px;
+    border-radius: 22px;
   }
+  .lesson .hero { padding: 30px 14px 16px; border-radius: 22px; }
   .lesson .hero-reading { font-size: 20px; }
   .lesson .hero-meaning { font-size: 21px; line-height: 1.25; }
   .lesson .info { grid-area: info; align-self: start; }

@@ -48,7 +48,7 @@ The site is served by GitHub Pages from the `gh-pages` branch, which holds a cop
 is shown at the bottom of the home screen):
 
 ```bash
-python3 tools/set_version.py 11
+python3 tools/set_version.py 13
 ```
 
 After committing, send it to the site with:
@@ -103,7 +103,9 @@ The version number at the bottom of the home screen tells you which one is runni
   while the item stays put on the right. The home buttons line up in a row.
 - **Item stays on top**: when you scroll down to read the information after an answer, the
   item card sticks to the top and shrinks to a slim strip. Scrolling also puts the keyboard
-  away. Lessons do the same when the phone is upright.
+  away. Lessons do the same when the phone is upright. On iOS 26 and later the browser itself
+  ties the shrinking to the scroll position; older phones get the same movement from the
+  app's code, which follows the finger slightly less closely.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,
