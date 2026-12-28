@@ -343,5 +343,47 @@ eq([1, 4, 5, 6, 7, 8, 9].map(check.srsName).join(','), 'Apprentice,Apprentice,Gu
   console.log('reading.js checks: ' + (failed - failedBefore === 0 ? 'all passed' : (failed - failedBefore) + ' failed'));
 })();
 
+// ---- level progress and look-alike kanji
+(function () {
+  const C = globalThis.WK.check;
+  const subj = (id, object, extra) => ({ id: id, object: object, data: Object.assign({ characters: 'x' }, extra || {}) });
+  const asg = (sid, passed) => ({ data: { subject_id: sid, passed_at: passed ? '2026-01-05T00:00:00Z' : null } });
+  const subjects = [subj(1, 'radical'), subj(2, 'radical'), subj(3, 'vocabulary')];
+  for (let i = 10; i < 43; i++) subjects.push(subj(i, 'kanji'));
+  const assignments = [asg(1, true), asg(2, false), asg(3, true)];
+  for (let i = 10; i < 31; i++) assignments.push(asg(i, true));
+  for (let i = 31; i < 36; i++) assignments.push(asg(i, false));
+  const p = C.levelProgress(subjects, assignments);
+  eq(p.kanji.total + ':' + p.kanji.passed, '33:21', 'level progress counts kanji, locked ones included');
+  eq(p.radical.total + ':' + p.radical.passed, '2:1', 'level progress counts radicals');
+  eq(p.needed, 30, '90% of 33 kanji, rounded up');
+  eq(p.toGo, 9, 'kanji still needed to level up');
+  eq(C.levelProgress(subjects, assignments.concat([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map(i => asg(i + 21, true)))).toGo, 0, 'never below zero');
+  eq(C.levelProgress([subj(1, 'kanji', { hidden_at: '2026-01-01' }), subj(2, 'kanji')], []).kanji.total, 1, 'hidden items are left out');
+  eq(C.levelProgress([], []).needed, 0, 'empty level');
+
+  require(path.join(web, 'render.js'));
+  const R = globalThis.WK.render;
+  const store = {
+    20: subj(20, 'kanji', { characters: '谷', visually_similar_subject_ids: [21, 22], meanings: [{ meaning: 'Valley', primary: true }], readings: [{ reading: 'たに', primary: true }] }),
+    21: subj(21, 'kanji', { characters: '合', visually_similar_subject_ids: [], meanings: [{ meaning: 'Suit', primary: true }], readings: [{ reading: 'ごう', primary: true }] }),
+    23: subj(23, 'kanji', { characters: '人', visually_similar_subject_ids: [24], meanings: [{ meaning: 'Person', primary: true }], readings: [{ reading: 'じん', primary: true }] })
+  };
+  const get = id => (id in store ? store[id] : (id === 22 ? null : undefined));
+  const word = subj(30, 'vocabulary', { characters: '谷人', component_subject_ids: [20, 23], meanings: [{ meaning: 'x', primary: true }], readings: [{ reading: 'x', primary: true }] });
+  eq(R.lookalikeIds(store[20], get).join(','), '21,22', 'look-alikes of a kanji');
+  eq(R.lookalikeIds(word, get).join(','), '21,22,24', 'look-alikes of every kanji in a word');
+  eq(R.lookalikeIds(word, () => undefined).length, 0, 'none until the word\'s kanji are loaded');
+  eq(R.lookalikeIds(subj(40, 'radical'), get).length, 0, 'radicals have none');
+  const html = R.subjectInfo(store[20], { reveal: { meaning: true, reading: true }, getSubject: get });
+  const last = html.lastIndexOf('<section');
+  eq(html.slice(last).indexOf('Look-alike kanji') > 0, true, 'look-alike section is the last one');
+  eq(html.indexOf('Visually similar') < 0, true, 'no longer listed inside Context');
+  eq(/合/.test(html.slice(last)), true, 'shows the look-alike');
+  const half = R.subjectInfo(word, { reveal: { meaning: false, reading: true }, getSubject: get });
+  eq(half.slice(half.lastIndexOf('<section')).indexOf('谷 looks like') > 0, true, 'for a word, grouped per kanji, also when half is hidden');
+  eq(R.subjectInfo(store[21], { reveal: { meaning: true, reading: true }, getSubject: get }).indexOf('Look-alike') < 0, true, 'no section without look-alikes');
+})();
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

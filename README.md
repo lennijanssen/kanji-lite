@@ -121,6 +121,8 @@ The version number at the bottom of the home screen tells you which one is runni
   wrong answer. On an iPhone it follows the silent switch.
 - **Question box colours**: the box that says what is asked is apricot for a meaning and teal
   for a reading. These two are the app's own; all other colours are WaniKani's.
+- **Level progress**: under the home buttons, how many of the current level's kanji have reached Guru, with a tick at the 90% WaniKani needs for a level-up, plus the radical count. It costs two extra requests when the home screen loads and is simply left out if they fail.
+- **Look-alike kanji**: always the last section of an item. For a kanji it lists WaniKani's visually similar kanji; for a word it lists them per kanji of the word.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,

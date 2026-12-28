@@ -496,6 +496,7 @@
             '<span class="big-label">Lessons</span><span class="big-count" id="h-lc">…</span></button>' +
           '<button type="button" class="big-btn big-reading" id="h-reading" disabled>' +
             '<span class="big-label">Reading</span><span class="big-count" lang="ja" aria-hidden="true">読</span></button>' +
+          '<div class="level" id="h-level" hidden></div>' +
           '<p class="muted small home-note" id="h-note">&nbsp;</p>' +
           '<div id="h-sync"></div>' +
         '</div>' +
@@ -509,6 +510,37 @@
     $('#h-lessons').addEventListener('click', startLessons);
     $('#h-reading').addEventListener('click', startReading);
     refreshHome();
+  }
+
+  // Level progress under the home buttons. A nice-to-have: if it cannot be loaded,
+  // the home screen simply goes without it. The level's item list rarely changes,
+  // so it is kept for as long as the app stays open.
+  var levelItems = { key: '', list: null };
+  async function showLevelProgress(level) {
+    try {
+      var key = (S.demo ? 'demo' : 'wk') + ':' + level;
+      if (levelItems.key !== key) {
+        levelItems = { key: key, list: await backend().getLevelSubjects(level) };
+      }
+      var p = C.levelProgress(levelItems.list, await backend().getLevelAssignments(level));
+      var box = $('#h-level');
+      if (S.screen !== 'home' || !box || !p.kanji.total) return;
+      var pct = Math.round((p.kanji.passed / p.kanji.total) * 100);
+      var mark = Math.round((p.needed / p.kanji.total) * 100);
+      var line = level >= 60 ? '' : (p.toGo
+        ? p.toGo + ' more kanji to Guru to level up'
+        : 'Enough kanji at Guru to level up');
+      if (p.radical.total) line += (line ? ' · ' : '') + 'radicals ' + p.radical.passed + ' of ' + p.radical.total;
+      box.innerHTML =
+        '<div class="level-head"><span>Level ' + level + '</span>' +
+          '<span>' + p.kanji.passed + ' of ' + p.kanji.total + ' kanji passed</span></div>' +
+        '<div class="level-bar" role="img" aria-label="' + pct + ' percent of this level\'s kanji passed">' +
+          '<div class="level-fill" style="width:' + pct + '%"></div>' +
+          (level >= 60 ? '' : '<div class="level-mark" style="left:' + mark + '%"></div>') +
+        '</div>' +
+        '<p class="level-note">' + esc(line) + '</p>';
+      box.hidden = false;
+    } catch (e) { /* ignore */ }
   }
 
   async function refreshHome() {
@@ -549,6 +581,7 @@
       if (laterCount) note += (note ? ' ' : '') + laterCount + ' more in the next 24 hours.';
       $('#h-note').textContent = note || '\u00a0';
       renderSync($('#h-sync'));
+      showLevelProgress(S.user.level);
     } catch (e) {
       if (S.screen !== 'home') return;
       if (e.status === 401 && !S.demo) { signOut(); showConnect('WaniKani no longer accepts the saved token. Paste a new one.'); return; }
@@ -789,7 +822,12 @@
     var ids = batch.map(function (it) { return it.sid; });
     var related = [];
     batch.forEach(function (it) { related = related.concat(R.relatedIds(it.subject)); });
-    var extras = Promise.all([ensureStudy(ids), ensureSubjects(related).catch(noop)]);
+    var extras = Promise.all([ensureStudy(ids), ensureSubjects(related).then(function () {
+      // a word's look-alike kanji are only known once its own kanji are loaded
+      var more = [];
+      batch.forEach(function (it) { more = more.concat(R.lookalikeIds(it.subject, getSubject)); });
+      return ensureSubjects(more);
+    }).catch(noop)]);
     showLesson(batch, 0, extras);
   }
 
@@ -1043,18 +1081,24 @@
     function showInfo(item, type) {
       var out = infoHtml(item, type);
       el.info.innerHTML = out.html;
-      // Everything revealed: fetch all related items. Only the reading revealed: the
-      // word's kanji are still needed, to say which of their readings it uses.
-      var wanted = out.full ? R.relatedIds(item.subject)
-        : (type === 'reading' ? item.subject.data.component_subject_ids || [] : []);
-      var missing = wanted.filter(function (id) { return getSubject(id) === undefined; });
-      if (!missing.length) return;
+      // Related items arrive in up to two rounds. First the item's own: everything when
+      // all is revealed, otherwise just a word's kanji (to say which reading it uses).
+      // Then the look-alikes of those kanji, which are only known once they are loaded.
+      var s = item.subject;
       var cur = q.cur;
-      ensureSubjects(missing).then(function () {
-        if (!(q.alive && q.cur === cur && q.state === 'answered')) return;
-        el.info.innerHTML = infoHtml(item, type).html;
-        showAnswer(item, type);
-      }, noop);
+      (function load(round) {
+        var wanted = (out.full ? R.relatedIds(s)
+          : (s.object === 'vocabulary' ? s.data.component_subject_ids || [] : []))
+          .concat(R.lookalikeIds(s, getSubject));
+        var missing = wanted.filter(function (id) { return getSubject(id) === undefined; });
+        if (!missing.length || round > 2) return;
+        ensureSubjects(missing).then(function () {
+          if (!(q.alive && q.cur === cur && q.state === 'answered')) return;
+          el.info.innerHTML = infoHtml(item, type).html;
+          showAnswer(item, type);
+          load(round + 1);
+        }, noop);
+      })(1);
     }
 
     // The line under the answer box. After a wrong reading it also says which kind

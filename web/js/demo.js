@@ -282,6 +282,19 @@
       });
       return later(list).then(function (copy) { onPage(copy, copy.length); });
     },
+    getLevelSubjects: function (level) {
+      return later(SUBJECTS.filter(function (s) {
+        return s.data.level === level && (s.object === 'radical' || s.object === 'kanji');
+      }));
+    },
+    // The pretend learner has passed three radicals and two of the five kanji.
+    getLevelAssignments: function () {
+      return later([101, 102, 103, 201, 202, 203, 204].map(function (id, i) {
+        var a = assignment(9700 + i, byId[id], 5);
+        if ([101, 102, 103, 201, 203].indexOf(id) >= 0) a.data.passed_at = '2026-01-05T00:00:00.000000Z';
+        return a;
+      }));
+    },
     getStartedAssignments: function () {
       return later(state.started.map(function (id, i) { return assignment(9500 + i, byId[id], 3); }));
     },

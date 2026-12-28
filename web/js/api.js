@@ -136,6 +136,15 @@
       return collection('assignments?subject_types=kanji,vocabulary,kana_vocabulary&started=true&hidden=false');
     },
 
+    // For the level progress on the home screen: the radicals and kanji of one level,
+    // and where the learner stands with each of them.
+    getLevelSubjects: function (level) {
+      return collection('subjects?types=radical,kanji&hidden=false&levels=' + level);
+    },
+    getLevelAssignments: function (level) {
+      return collection('assignments?subject_types=radical,kanji&hidden=false&levels=' + level);
+    },
+
     createReview: function (review) { return request('POST', 'reviews', { review: review }); },
 
     startAssignment: function (assignmentId, startedAt) {
