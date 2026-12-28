@@ -362,6 +362,16 @@ eq([1, 4, 5, 6, 7, 8, 9].map(check.srsName).join(','), 'Apprentice,Apprentice,Gu
   eq(C.levelProgress([subj(1, 'kanji', { hidden_at: '2026-01-01' }), subj(2, 'kanji')], []).kanji.total, 1, 'hidden items are left out');
   eq(C.levelProgress([], []).needed, 0, 'empty level');
 
+  eq([0, 0.3, 0.6999].map(C.pickFont).join(','), 'noto,noto,noto', 'main font for the first 70%');
+  eq([0.7, 0.7999].map(C.pickFont).join(','), 'mincho,mincho', 'old-style print for the next 10%');
+  eq([0.8, 0.8999].map(C.pickFont).join(','), 'brush,brush', 'brush for the next 10%');
+  eq([0.9, 0.9999].map(C.pickFont).join(','), 'hira,hira', 'iPhone print for the last 10%');
+  (function () {
+    const n = { noto: 0, mincho: 0, brush: 0, hira: 0 };
+    for (let i = 0; i < 1000; i++) n[C.pickFont(i / 1000)]++;
+    eq(n.noto + ':' + n.mincho + ':' + n.brush + ':' + n.hira, '700:100:100:100', 'shares are 70/10/10/10');
+  })();
+
   require(path.join(web, 'render.js'));
   const R = globalThis.WK.render;
   const store = {

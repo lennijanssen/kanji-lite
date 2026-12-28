@@ -1010,6 +1010,41 @@
       return { item: item, type: types[Math.floor(Math.random() * types.length)] };
     }
 
+    // Typefaces. Each time an item comes up it is drawn in a font picked by chance
+    // (shares in check.js). Fonts arrive in small pieces, so the pieces an item needs
+    // are fetched as soon as it enters play; if they are still missing when it comes
+    // up, it starts in the main font and changes once they are there.
+    var FONT_SPEC = { noto: '500 32px "Noto Sans JP"', mincho: '500 32px "Zen Old Mincho"', brush: '400 32px "Yuji Syuku"' };
+    function fontText(item) { return item.subject.data.characters || ''; }
+    function fontReady(id, text) {
+      if (!FONT_SPEC[id] || !text || !document.fonts) return true;
+      try { return document.fonts.check(FONT_SPEC[id], text); } catch (e) { return true; }
+    }
+    function fontLoad(id, text) {
+      if (!FONT_SPEC[id] || !text || !document.fonts) return Promise.resolve();
+      try { return document.fonts.load(FONT_SPEC[id], text); } catch (e) { return Promise.resolve(); }
+    }
+    function showInFont(item) {
+      var id = item.font || C.pickFont(Math.random());
+      item.font = null; // a fresh draw the next time this item comes up
+      var text = fontText(item);
+      el.chars.removeAttribute('data-font');
+      if (id !== 'noto') {
+        if (fontReady(id, text)) el.chars.setAttribute('data-font', id);
+        else {
+          var cur = q.cur;
+          fontLoad(id, text).then(function () {
+            if (q.alive && q.cur === cur) el.chars.setAttribute('data-font', id);
+          }, noop);
+        }
+      }
+      // decide and fetch ahead for everything in play, this item's next turn included
+      session.active.forEach(function (it) {
+        if (!it.font) it.font = C.pickFont(Math.random());
+        fontLoad(it.font, fontText(it)).catch(noop);
+      });
+    }
+
     function clearAnswerUi() {
       el.form.classList.remove('is-correct', 'is-incorrect', 'shake');
       el.msg.textContent = '';
@@ -1027,6 +1062,7 @@
       el.type.textContent = R.typeLabel(subject);
       el.chars.className = 'q-chars ' + charLenClass(subject);
       el.chars.innerHTML = R.charsHtml(subject);
+      showInFont(item);
       var kind = subject.object === 'radical' ? 'Radical' : (subject.object === 'kanji' ? 'Kanji' : 'Vocabulary');
       var what = type === 'reading' ? 'Reading' : (subject.object === 'radical' ? 'Name' : 'Meaning');
       el.prompt.className = 'q-prompt p-' + type;
