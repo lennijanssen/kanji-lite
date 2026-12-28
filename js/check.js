@@ -85,6 +85,15 @@
     for (i = 0; i < accepted.length; i++) {
       if (closeEnough(answer, normMeaning(accepted[i]))) return { result: 'correct' };
     }
+    // Typing the reading (in romaji) when the meaning was asked is a slip, not a wrong
+    // answer: warn and let the user try again, as WaniKani does.
+    var asKana = kana.toHiragana(kana.toKana(String(rawAnswer).toLowerCase().replace(/\s+/g, ''), true));
+    var readings = d.readings || [];
+    for (i = 0; i < readings.length; i++) {
+      if (kana.toHiragana(readings[i].reading) === asKana) {
+        return { result: 'invalid', message: 'Looking for the meaning, not the reading.' };
+      }
+    }
     return { result: 'incorrect' };
   }
 
