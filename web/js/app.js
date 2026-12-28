@@ -156,6 +156,67 @@
     if (btn) play(btn.getAttribute('data-audio'));
   });
 
+  /* ---------------- answer sound ---------------- */
+
+  /*
+   * A short plucked-string sound for a correct answer ("Koto" on the sample page).
+   * It is not a recording: the browser builds it from a few fading waves each time,
+   * so there is no sound file to download.
+   */
+  var SOUND_KEY = 'kl_sound';
+  var actx = null, soundOut = null;
+  function soundOn() {
+    try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch (e) { return true; }
+  }
+  function audioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      if (!actx) {
+        actx = new AC();
+        soundOut = actx.createGain();
+        soundOut.gain.value = 0.7;
+        soundOut.connect(actx.destination);
+      }
+      // phones start it paused, and pause it again after a call or a trip to another app
+      if (actx.state !== 'running' && actx.resume) actx.resume().catch(noop);
+    } catch (e) { return null; }
+    return actx;
+  }
+  // Phones only allow sound that was started by a tap; call this from one.
+  function primeSound() { if (soundOn()) audioCtx(); }
+  // One wave that starts at a time, fades in fast and fades out over its length.
+  function tone(ctx, o) {
+    var osc = ctx.createOscillator();
+    var amp = ctx.createGain();
+    var end = o.at + o.len;
+    osc.type = o.wave || 'sine';
+    osc.frequency.setValueAtTime(o.freq, o.at);
+    amp.gain.setValueAtTime(0.0001, o.at);
+    amp.gain.exponentialRampToValueAtTime(o.vol, o.at + o.attack);
+    amp.gain.exponentialRampToValueAtTime(0.0001, end);
+    osc.connect(amp);
+    amp.connect(soundOut);
+    osc.start(o.at);
+    osc.stop(end + 0.02);
+  }
+  // A plucked string: woody body plus a short bright click at the start.
+  function pluck(ctx, freq, at, len, vol) {
+    tone(ctx, { wave: 'triangle', freq: freq, at: at, len: len, vol: vol, attack: 0.003 });
+    tone(ctx, { freq: freq * 2, at: at, len: len * 0.35, vol: vol * 0.35, attack: 0.002 });
+    tone(ctx, { freq: freq * 3.01, at: at, len: len * 0.12, vol: vol * 0.2, attack: 0.002 });
+  }
+  function playCorrect() {
+    if (!soundOn()) return;
+    var ctx = audioCtx();
+    if (!ctx) return;
+    try {
+      var t = ctx.currentTime + 0.02;
+      pluck(ctx, 440.00, t, 0.5, 0.42);          // A
+      pluck(ctx, 659.25, t + 0.12, 0.9, 0.42);   // E above it
+    } catch (e) { /* no sound is better than a broken answer */ }
+  }
+
   /* ---------------- keyboard helper ---------------- */
 
   // Phones only open the keyboard as a direct result of a tap. Reviews need to load
@@ -546,10 +607,12 @@
       '<div class="sheet card" role="dialog" aria-label="Menu">' +
         '<p class="sheet-title">' + APP_NAME + '</p>' +
         '<p class="muted small">' + (S.demo ? 'Demo mode with made-up data.' : who) + '</p>' +
-        '<label class="sheet-opt"><span>Review order</span><select id="m-order">' +
+        '<label class="sheet-opt sheet-opt-wide"><span>Review order</span><select id="m-order">' +
           '<option value="auto">Same as WaniKani (' + esc(ORDER_NAMES[wkOrder()].toLowerCase()) + ')</option>' +
           Object.keys(ORDER_NAMES).map(function (k) { return '<option value="' + k + '">' + esc(ORDER_NAMES[k]) + '</option>'; }).join('') +
         '</select></label>' +
+        '<label class="sheet-opt"><span>Sound for a correct answer</span>' +
+          '<input type="checkbox" class="switch" id="m-sound"' + (soundOn() ? ' checked' : '') + '></label>' +
         '<button type="button" class="btn btn-secondary btn-block" data-act="refresh">Refresh</button>' +
         (S.demo
           ? '<button type="button" class="btn btn-secondary btn-block" data-act="signout">Leave demo</button>'
@@ -562,6 +625,11 @@
     pick.value = orderChoice();
     pick.addEventListener('change', function () {
       try { localStorage.setItem(ORDER_KEY, pick.value); } catch (e) {}
+    });
+    var sound = sheet.querySelector('#m-sound');
+    sound.addEventListener('change', function () {
+      try { localStorage.setItem(SOUND_KEY, sound.checked ? 'on' : 'off'); } catch (e) {}
+      playCorrect(); // lets you hear it when switching it on
     });
     sheet.addEventListener('click', function (ev) {
       var act = ev.target.getAttribute && ev.target.getAttribute('data-act');
@@ -649,6 +717,7 @@
 
   async function startReviews() {
     primeKeyboard();
+    primeSound();
     showLoading('Loading reviews…');
     try {
       var assignments = await backend().getAssignments('reviews', levelCap());
@@ -681,6 +750,7 @@
   }
 
   async function startLessons() {
+    primeSound();
     showLoading('Loading lessons…');
     try {
       var assignments = await backend().getAssignments('lessons', levelCap());
@@ -782,6 +852,7 @@
   }
 
   function startLessonQuiz(batch) {
+    primeSound();
     var items = batch.map(function (it) {
       var fresh = makeItem(it.a);
       prepItem(fresh, it.subject);
@@ -1046,7 +1117,7 @@
       q.state = 'answered';
       q.cur.result = res.result;
       q.locked = el.input.value;
-      if (correct) { item.done[type] = true; q.stats.correct++; }
+      if (correct) { item.done[type] = true; q.stats.correct++; playCorrect(); }
       else { item.wrong[type]++; q.stats.incorrect++; }
 
       el.form.classList.add(correct ? 'is-correct' : 'is-incorrect');

@@ -48,7 +48,7 @@ The site is served by GitHub Pages from the `gh-pages` branch, which holds a cop
 is shown at the bottom of the home screen):
 
 ```bash
-python3 tools/set_version.py 16
+python3 tools/set_version.py 17
 ```
 
 After committing, send it to the site with:
@@ -116,6 +116,9 @@ The version number at the bottom of the home screen tells you which one is runni
   API reports it; the API only documents two of the four values, so the gear menu on the home
   screen has a "Review order" choice that overrides it on this device. Ten items are in play
   at a time and asked in random order, so any order is followed in groups of ten.
+- **Sound**: a short plucked-string sound on a correct answer, built by the browser itself
+  (no sound file). Switch it off in the gear menu on the home screen. There is no sound for a
+  wrong answer. On an iPhone it follows the silent switch.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,
