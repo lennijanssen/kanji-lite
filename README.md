@@ -48,7 +48,7 @@ The site is served by GitHub Pages from the `gh-pages` branch, which holds a cop
 is shown at the bottom of the home screen):
 
 ```bash
-python3 tools/set_version.py 18
+python3 tools/set_version.py 19
 ```
 
 After committing, send it to the site with:
@@ -119,6 +119,8 @@ The version number at the bottom of the home screen tells you which one is runni
 - **Sound**: a short plucked-string sound on a correct answer, built by the browser itself
   (no sound file). Switch it off in the gear menu on the home screen. There is no sound for a
   wrong answer. On an iPhone it follows the silent switch.
+- **Question box colours**: the box that says what is asked is apricot for a meaning and teal
+  for a reading. These two are the app's own; all other colours are WaniKani's.
 - **Stage change**: when a review item is finished, a badge in the new stage's colour rises
   into the corner of the card for a promotion and drops in for a demotion.
 - **Reading typed for a meaning**: if a meaning is asked and you type the reading in romaji,
