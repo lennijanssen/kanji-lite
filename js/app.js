@@ -519,6 +519,25 @@
     renderSync($('#d-sync'));
   });
 
+  /* ---------------- review order ---------------- */
+
+  var ORDER_KEY = 'kl_order';
+  var ORDER_NAMES = { shuffled: 'Shuffled', apprentice: 'Apprentice first', srs: 'Lower SRS stages first', levels: 'Lower levels first' };
+  // What WaniKani reports for the account, as one of the four orders.
+  function wkOrder() {
+    return WK.check.orderFromSetting(S.user && S.user.preferences && S.user.preferences.reviews_presentation_order);
+  }
+  // 'auto' follows WaniKani; anything else is the choice made in this app's menu.
+  function orderChoice() {
+    var v = 'auto';
+    try { v = localStorage.getItem(ORDER_KEY) || 'auto'; } catch (e) {}
+    return ORDER_NAMES[v] ? v : 'auto';
+  }
+  function reviewOrder() {
+    var v = orderChoice();
+    return v === 'auto' ? wkOrder() : v;
+  }
+
   function showMenu() {
     var sheet = document.createElement('div');
     sheet.className = 'sheet-wrap';
@@ -527,6 +546,10 @@
       '<div class="sheet card" role="dialog" aria-label="Menu">' +
         '<p class="sheet-title">' + APP_NAME + '</p>' +
         '<p class="muted small">' + (S.demo ? 'Demo mode with made-up data.' : who) + '</p>' +
+        '<label class="sheet-opt"><span>Review order</span><select id="m-order">' +
+          '<option value="auto">Same as WaniKani (' + esc(ORDER_NAMES[wkOrder()].toLowerCase()) + ')</option>' +
+          Object.keys(ORDER_NAMES).map(function (k) { return '<option value="' + k + '">' + esc(ORDER_NAMES[k]) + '</option>'; }).join('') +
+        '</select></label>' +
         '<button type="button" class="btn btn-secondary btn-block" data-act="refresh">Refresh</button>' +
         (S.demo
           ? '<button type="button" class="btn btn-secondary btn-block" data-act="signout">Leave demo</button>'
@@ -535,6 +558,11 @@
         '<p class="muted small">Unofficial third-party app. Content belongs to WaniKani.</p>' +
       '</div>';
     document.body.appendChild(sheet);
+    var pick = sheet.querySelector('#m-order');
+    pick.value = orderChoice();
+    pick.addEventListener('change', function () {
+      try { localStorage.setItem(ORDER_KEY, pick.value); } catch (e) {}
+    });
     sheet.addEventListener('click', function (ev) {
       var act = ev.target.getAttribute && ev.target.getAttribute('data-act');
       if (ev.target !== sheet && !act) return;
@@ -626,8 +654,7 @@
       var assignments = await backend().getAssignments('reviews', levelCap());
       if (S.screen !== 'loading') return;
       if (!assignments.length) { showHome(); toast('No reviews available right now.'); return; }
-      var order = S.user && S.user.preferences && S.user.preferences.reviews_presentation_order;
-      if (order !== 'lower_levels_first') shuffle(assignments);
+      assignments = WK.check.orderReviews(assignments, reviewOrder());
       var session = new Session(assignments.map(makeItem), false);
       await session.loadMore();
       if (S.screen !== 'loading') return;
