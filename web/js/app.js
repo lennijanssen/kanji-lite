@@ -871,7 +871,7 @@
     }).join('');
 
     function infoHtml() {
-      return R.subjectInfo(subject, { reveal: { meaning: true, reading: true }, study: S.study[subject.id], getSubject: getSubject });
+      return R.subjectInfo(subject, { study: S.study[subject.id], getSubject: getSubject });
     }
 
     setScreen('lesson',
@@ -1122,28 +1122,20 @@
     }
 
     function infoHtml(item, type) {
-      var reveal = {
-        meaning: item.done.meaning || type === 'meaning',
-        reading: item.done.reading || type === 'reading'
-      };
       return {
-        full: reveal.meaning && (!item.need.reading || reveal.reading),
-        html: R.subjectInfo(item.subject, { reveal: reveal, first: type, study: S.study[item.sid], getSubject: getSubject })
+        html: R.subjectInfo(item.subject, { first: type, study: S.study[item.sid], getSubject: getSubject })
       };
     }
 
     function showInfo(item, type) {
       var out = infoHtml(item, type);
       el.info.innerHTML = out.html;
-      // Related items arrive in up to two rounds. First the item's own: everything when
-      // all is revealed, otherwise just a word's kanji (to say which reading it uses).
-      // Then the look-alikes of those kanji, which are only known once they are loaded.
+      // Related items arrive in up to two rounds. First the item's own, then the
+      // look-alikes of its kanji, which are only known once those kanji are loaded.
       var s = item.subject;
       var cur = q.cur;
       (function load(round) {
-        var wanted = (out.full ? R.relatedIds(s)
-          : (s.object === 'vocabulary' ? s.data.component_subject_ids || [] : []))
-          .concat(R.lookalikeIds(s, getSubject));
+        var wanted = R.relatedIds(s).concat(R.lookalikeIds(s, getSubject));
         var missing = wanted.filter(function (id) { return getSubject(id) === undefined; });
         if (!missing.length || round > 2) return;
         ensureSubjects(missing).then(function () {

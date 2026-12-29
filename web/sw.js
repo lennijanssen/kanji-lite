@@ -4,7 +4,7 @@
  * server whether its copy is still current ("no-cache"), so a new version is picked
  * up on the next launch instead of minutes later. Calls to WaniKani are never touched.
  */
-var CACHE = 'kanji-lite-v24';
+var CACHE = 'kanji-lite-v25';
 // Font pieces never change, so they are kept across versions and served from the copy.
 var FONTS = 'kanji-lite-fonts-1';
 var SHELL = [

@@ -312,20 +312,18 @@
    * question was about the reading, so its answer is visible without scrolling).
    */
   function subjectInfo(s, opts) {
-    var reveal = opts.reveal || { meaning: true, reading: true };
-    var readingOk = !hasReading(s) || reveal.reading;
-    var full = reveal.meaning && readingOk;
-    var h = '';
-    var meaning = reveal.meaning ? meaningSection(s, opts.study) : '';
-    var reading = hasReading(s) && reveal.reading ? readingSection(s, opts.study, opts.getSubject) : '';
-    h += opts.first === 'reading' ? reading + meaning : meaning + reading;
-    if (reveal.meaning) h += contextSection(s, opts.getSubject, full);
-    if (!full) {
-      h += '<p class="info-note">The ' + (reveal.meaning ? 'reading' : 'meaning') +
-        ' and the rest appear once you have answered that part too.</p>';
-    }
-    h += lookalikeSection(s, opts.getSubject);
-    return h;
+    // Everything is always shown. After a question (opts.first says which half was
+    // asked) that half comes first and the other half goes below the context, so it
+    // takes a scroll to reach. Lessons pass no opts.first and keep meaning, reading,
+    // context. Look-alike kanji are always last.
+    var meaning = meaningSection(s, opts.study);
+    var reading = hasReading(s) ? readingSection(s, opts.study, opts.getSubject) : '';
+    var context = contextSection(s, opts.getSubject, true);
+    var h;
+    if (opts.first === 'reading') h = reading + context + meaning;
+    else if (opts.first === 'meaning') h = meaning + context + reading;
+    else h = meaning + reading + context;
+    return h + lookalikeSection(s, opts.getSubject);
   }
 
   WK.render = {

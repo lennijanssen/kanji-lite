@@ -132,8 +132,9 @@ The version number at the bottom of the home screen tells you which one is runni
   the box shakes and says so; it does not count as wrong.
 - **Wrong answer**: shows the correct answer and the item's information. It counts as
   wrong, as on WaniKani; there is no way to take it back.
-- After the first half of an item (say the meaning), only that half's information is shown,
-  so the other answer is not given away. Everything shows once both are answered.
+- After every answer all information is shown. The half that was asked comes first
+  (Meaning after a meaning question, Reading after a reading question), then Context,
+  then the other half, then look-alike kanji. Lessons show Meaning, Reading, Context.
 - The section you were asked about comes first: after a reading question, Reading is above
   Meaning.
 - Only levels your subscription allows are loaded.

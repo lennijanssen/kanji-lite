@@ -403,14 +403,22 @@ eq([1, 4, 5, 6, 7, 8, 9].map(check.srsName).join(','), 'Apprentice,Apprentice,Gu
   eq(R.lookalikeIds(word, get).join(','), '21,22,24', 'look-alikes of every kanji in a word');
   eq(R.lookalikeIds(word, () => undefined).length, 0, 'none until the word\'s kanji are loaded');
   eq(R.lookalikeIds(subj(40, 'radical'), get).length, 0, 'radicals have none');
-  const html = R.subjectInfo(store[20], { reveal: { meaning: true, reading: true }, getSubject: get });
+  const html = R.subjectInfo(store[20], { getSubject: get });
   const last = html.lastIndexOf('<section');
   eq(html.slice(last).indexOf('Look-alike kanji') > 0, true, 'look-alike section is the last one');
   eq(html.indexOf('Visually similar') < 0, true, 'no longer listed inside Context');
   eq(/合/.test(html.slice(last)), true, 'shows the look-alike');
-  const half = R.subjectInfo(word, { reveal: { meaning: false, reading: true }, getSubject: get });
-  eq(half.slice(half.lastIndexOf('<section')).indexOf('谷 looks like') > 0, true, 'for a word, grouped per kanji, also when half is hidden');
-  eq(R.subjectInfo(store[21], { reveal: { meaning: true, reading: true }, getSubject: get }).indexOf('Look-alike') < 0, true, 'no section without look-alikes');
+  const afterReading = R.subjectInfo(word, { first: 'reading', getSubject: get });
+  eq(afterReading.slice(afterReading.lastIndexOf('<section')).indexOf('谷 looks like') > 0, true, 'for a word, grouped per kanji, still last after a question');
+  eq(R.subjectInfo(store[21], { getSubject: get }).indexOf('Look-alike') < 0, true, 'no section without look-alikes');
+  // Everything is shown after either half; the asked half is first, the other below the context.
+  const order = h => (h.match(/<section class="[^"]*"/g) || []).map(m => (/sec-(meaning|reading|context|similar)/.exec(m) || [])[1]).join(',');
+  const afterMeaning = R.subjectInfo(word, { first: 'meaning', getSubject: get });
+  eq(order(afterMeaning), 'meaning,context,reading,similar', 'after a meaning question');
+  eq(order(afterReading), 'reading,context,meaning,similar', 'after a reading question');
+  eq(order(R.subjectInfo(word, { getSubject: get })), 'meaning,reading,context,similar', 'lessons keep their order');
+  eq(afterMeaning.indexOf('info-note') < 0 && afterReading.indexOf('info-note') < 0, true, 'nothing is held back any more');
+  eq(order(R.subjectInfo(subj(41, 'radical', { meanings: [{ meaning: 'x', primary: true }] }), { first: 'meaning', getSubject: get })).indexOf('reading') < 0, true, 'a radical has no reading section');
 })();
 
 console.log(passed + ' passed, ' + failed + ' failed');
