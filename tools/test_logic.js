@@ -102,7 +102,7 @@ const verb = { object: 'vocabulary', data: {
   auxiliary_meanings: [{ meaning: 'To See', type: 'blacklist' }], readings: [{ reading: 'あう', primary: true, accepted_answer: true }] } };
 eq(M(verb, 'to meet'), 'correct', 'verb with to');
 eq(M(verb, 'meet'), 'invalid', 'verb without to -> reminder, not wrong');
-eq(check.evaluateMeaning(verb, 'meet').message, 'This is a verb. Add "to" in front.', 'reminder text');
+eq(check.evaluateMeaning(verb, 'meet').message, 'This is a verb.', 'reminder text');
 eq(M(verb, 'Meet '), 'invalid', 'capitals and spaces do not matter');
 eq(M(verb, 'meat'), 'invalid', 'one typo in the bare verb still gets the reminder');
 eq(M(verb, 'be born'), 'correct', 'longer answers are within the usual typo allowance anyway');

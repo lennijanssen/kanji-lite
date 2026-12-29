@@ -91,7 +91,7 @@
       for (i = 0; i < accepted.length; i++) {
         var verb = normMeaning(accepted[i]);
         if (verb.indexOf('to ') === 0 && closeEnough(answer, verb.slice(3))) {
-          return { result: 'invalid', message: 'This is a verb. Add "to" in front.' };
+          return { result: 'invalid', message: 'This is a verb.' };
         }
       }
     }
