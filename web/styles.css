@@ -321,6 +321,8 @@ p { margin: 0; }
   transition: width 0.3s ease;
 }
 .q-stats { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* wrap-up: lit while the session is finishing the items already begun */
+.q-wrap.is-on { color: #fff; background: var(--aqua); box-shadow: none; }
 .dots { flex: 1; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .dot { width: 22px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); }
 .dot.is-past.type-radical, .dot.is-on.type-radical { background: var(--radical); }
