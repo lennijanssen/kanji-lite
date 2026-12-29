@@ -41,6 +41,7 @@
   var ICON = {
     close: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     gear: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="5" cy="12" r="1.9" fill="currentColor"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="19" cy="12" r="1.9" fill="currentColor"/></svg>',
+    clock: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="2.1"/><path d="M12 7.6V12l3 2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     arrow: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     check: '<svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
@@ -736,6 +737,7 @@
     this.total = items.length;
     this.doneCount = 0;
     this.loading = null;
+    this.wrapping = false;
   }
   Session.prototype.loadMore = function () {
     var self = this;
@@ -759,11 +761,28 @@
     return self.loading;
   };
   Session.prototype.fill = function () {
+    if (this.wrapping) return;
     while (this.active.length < WINDOW_SIZE && this.ready.length) this.active.push(this.ready.shift());
     if (this.ready.length < WINDOW_SIZE * 2 && this.pending.length && !this.loading) this.loadMore().catch(noop);
   };
   Session.prototype.finished = function () {
+    if (this.wrapping) return !this.active.length;
     return !this.active.length && !this.ready.length && !this.pending.length;
+  };
+
+  // Wrap-up: no new items come in and the session ends once the items already begun
+  // are finished, so nothing half-answered is lost. Items in play that have not been
+  // answered at all go back to the front of the queue; `keep` is the one on screen.
+  Session.prototype.wrap = function (on, keep) {
+    this.wrapping = on;
+    if (!on) return;
+    var stay = [], back = [];
+    this.active.forEach(function (it) {
+      var begun = it.done.meaning || it.done.reading || it.wrong.meaning + it.wrong.reading > 0;
+      (begun || it === keep ? stay : back).push(it);
+    });
+    this.active = stay;
+    this.ready = back.concat(this.ready);
   };
 
   async function startReviews() {
@@ -934,6 +953,9 @@
           '<button type="button" class="icon-btn" id="q-close" aria-label="Back to home">' + ICON.close + '</button>' +
           '<div class="progress"><div class="progress-fill" id="q-bar"></div></div>' +
           '<div class="q-stats" id="q-stats"></div>' +
+          (cfg.kind === 'reviews'
+            ? '<button type="button" class="icon-btn q-wrap" id="q-wrap" aria-pressed="false" aria-label="Wrap up: finish the items you have started, then stop">' + ICON.clock + '</button>'
+            : '') +
         '</header>' +
         '<div class="q-slot"><section class="q-card" id="q-card">' +
           '<div class="q-type" id="q-type"></div>' +
@@ -968,7 +990,7 @@
       card: $('#q-card'), type: $('#q-type'), chars: $('#q-chars'), srs: $('#q-srs'),
       prompt: $('#q-prompt'), form: $('#q-form'), input: $('#q-input'), msg: $('#q-msg'),
       info: $('#q-info'), bottom: $('#q-bottom'), next: $('#q-next'),
-      bar: $('#q-bar'), stats: $('#q-stats')
+      bar: $('#q-bar'), stats: $('#q-stats'), wrap: $('#q-wrap')
     };
 
     // Size the character card so the answer box always sits above the keyboard,
@@ -1013,6 +1035,13 @@
       el.bar.style.width = Math.round((session.doneCount / total) * 100) + '%';
       var answered = q.stats.correct + q.stats.incorrect;
       var pct = answered ? Math.round((q.stats.correct / answered) * 100) + '% · ' : '';
+      if (session.wrapping) {
+        // while wrapping up, bar and counter show the few items that are left
+        var left = session.active.length;
+        el.bar.style.width = Math.round(((q.wrapTotal - left) / Math.max(q.wrapTotal, 1)) * 100) + '%';
+        el.stats.textContent = pct + left + ' left';
+        return;
+      }
       el.stats.textContent = pct + session.doneCount + '/' + session.total;
     }
 
@@ -1237,6 +1266,22 @@
       if (q.state === 'waiting') ask(); else if (q.state === 'answered') advance();
     });
     $('#q-close').addEventListener('click', goHome);
+    if (el.wrap) {
+      // keep the answer box focused, so the keyboard stays open
+      el.wrap.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+      el.wrap.addEventListener('click', function () {
+        var on = !session.wrapping;
+        session.wrap(on, q.cur ? q.cur.item : null);
+        q.wrapTotal = session.active.length;
+        el.wrap.classList.toggle('is-on', on);
+        el.wrap.setAttribute('aria-pressed', String(on));
+        updateProgress();
+        var n = session.active.length;
+        toast(!on ? 'Wrap-up off. New items come in again.'
+          : n ? 'Wrapping up: ' + n + (n === 1 ? ' item' : ' items') + ' left to finish.'
+          : 'Wrapping up: this was the last one.');
+      });
+    }
 
     // Tapping the information puts the keyboard away so there is room to read.
     el.info.addEventListener('click', function (ev) {
