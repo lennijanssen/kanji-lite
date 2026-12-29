@@ -94,6 +94,24 @@ eq(M(kanji, 'Jin '), 'invalid', 'reading typed for meaning, capitals and space')
 eq(M(kanji, 'hito'), 'invalid', 'a reading that is not the accepted one still only warns');
 eq(check.evaluateMeaning(kanji, 'nin').message, 'Looking for the meaning, not the reading.', 'warning text');
 eq(M(kanji, 'ni'), 'incorrect', 'half a reading is just wrong');
+
+// a verb typed without "to"
+const verb = { object: 'vocabulary', data: {
+  meanings: [{ meaning: 'To Meet', primary: true, accepted_answer: true }, { meaning: 'To Be Born', primary: false, accepted_answer: true },
+    { meaning: 'To Understand', primary: false, accepted_answer: true }],
+  auxiliary_meanings: [{ meaning: 'To See', type: 'blacklist' }], readings: [{ reading: 'あう', primary: true, accepted_answer: true }] } };
+eq(M(verb, 'to meet'), 'correct', 'verb with to');
+eq(M(verb, 'meet'), 'invalid', 'verb without to -> reminder, not wrong');
+eq(check.evaluateMeaning(verb, 'meet').message, 'This is a verb. Add "to" in front.', 'reminder text');
+eq(M(verb, 'Meet '), 'invalid', 'capitals and spaces do not matter');
+eq(M(verb, 'meat'), 'invalid', 'one typo in the bare verb still gets the reminder');
+eq(M(verb, 'be born'), 'correct', 'longer answers are within the usual typo allowance anyway');
+eq(M(verb, 'understand'), 'correct', 'long verbs already passed without to, and still do');
+eq(M(verb, 'greet'), 'incorrect', 'a different word is wrong');
+eq(M(verb, 'to walk'), 'incorrect', 'a different verb is wrong');
+eq(M(verb, 'see'), 'incorrect', 'a wrong verb without to is wrong');
+eq(M(verb, 'chat', ['to chat']), 'invalid', 'works for your own synonyms');
+eq(M(kanji, 'to person'), 'incorrect', 'nouns are not affected');
 eq(M(vocab, 'hatachi'), 'invalid', 'vocabulary reading typed for meaning');
 eq(M(vocab, 'hatati'), 'invalid', 'other romaji spelling of the reading');
 eq(M(kata, 'bi-dama'), 'invalid', 'katakana reading typed for meaning');

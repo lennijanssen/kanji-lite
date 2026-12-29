@@ -85,6 +85,16 @@
     for (i = 0; i < accepted.length; i++) {
       if (closeEnough(answer, normMeaning(accepted[i]))) return { result: 'correct' };
     }
+    // A verb typed without its "to" ("meet" for "to meet") is a slip as well: the word
+    // was known. Remind and let the user type it again.
+    if (answer.indexOf('to ') !== 0) {
+      for (i = 0; i < accepted.length; i++) {
+        var verb = normMeaning(accepted[i]);
+        if (verb.indexOf('to ') === 0 && closeEnough(answer, verb.slice(3))) {
+          return { result: 'invalid', message: 'This is a verb. Add "to" in front.' };
+        }
+      }
+    }
     // Typing the reading (in romaji) when the meaning was asked is a slip, not a wrong
     // answer: warn and let the user try again, as WaniKani does.
     var asKana = kana.toHiragana(kana.toKana(String(rawAnswer).toLowerCase().replace(/\s+/g, ''), true));
