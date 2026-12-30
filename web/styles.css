@@ -239,7 +239,7 @@ p { margin: 0; }
 }
 .big-label { text-align: left; min-width: 0; }
 /* the line under "Lessons" when a daily limit applies */
-.big-label small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; opacity: 0.88; }
+.big-label small { display: block; margin-top: 2px; font-size: 14px; font-weight: 500; letter-spacing: 0; opacity: 0.88; white-space: nowrap; }
 .big-btn:active { transform: scale(0.985); filter: brightness(0.94); }
 .big-btn:disabled { opacity: 0.38; filter: saturate(0.5); }
 .big-count {
@@ -890,6 +890,7 @@ p { margin: 0; }
   @media (max-width: 700px) {
     .big-btn { min-height: 72px; padding: 0 10px 0 16px; font-size: 20px; }
     .big-count { min-width: 48px; height: 48px; padding: 0 10px; font-size: 19px; }
+    .big-label .sub-more { display: none; }
   }
 
   .done-top { padding-top: 2vh; }
