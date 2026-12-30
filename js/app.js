@@ -647,9 +647,10 @@
       // daily lesson limit: the button counts what is left of today's number
       var allow = C.lessonAllowance(lessonCap(), res[2], lessonCount);
       var sub = $('#h-lsub');
-      sub.textContent = !allow.capped ? ''
-        : allow.left ? allow.left + ' left today · ' + lessonCount + ' unlocked'
-        : 'Done for today · ' + allow.waiting + ' waiting';
+      // the second half is dropped where the button is narrow (small phones sideways)
+      sub.innerHTML = !allow.capped ? ''
+        : allow.left ? allow.left + ' left today<span class="sub-more"> · ' + lessonCount + ' unlocked</span>'
+        : 'Done for today<span class="sub-more"> · ' + allow.waiting + ' waiting</span>';
       sub.hidden = !allow.capped;
       $('#h-lc').textContent = allow.left;
       $('#h-reviews').disabled = reviewCount === 0;
