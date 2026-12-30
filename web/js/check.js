@@ -234,7 +234,46 @@
     return CARD_FONTS[0].id;
   }
 
+  /*
+   * Daily lesson limit.
+   * lessonsToday: how many lessons were started since `since` (a time in ms, normally
+   * local midnight). WaniKani's list covers the website and other devices; `localIds`
+   * are assignment ids this device started today and may not have sent yet. An
+   * assignment in both counts once.
+   */
+  function lessonsToday(assignments, localIds, since) {
+    var seen = {};
+    (assignments || []).forEach(function (a) {
+      var at = a && a.data && a.data.started_at ? Date.parse(a.data.started_at) : NaN;
+      if (at >= since) seen[a.id] = true;
+    });
+    (localIds || []).forEach(function (id) { seen[id] = true; });
+    return Object.keys(seen).length;
+  }
+
+  // cap 0 (or nothing) means no limit. left = lessons still open today,
+  // waiting = unlocked lessons that have to wait for another day.
+  function lessonAllowance(cap, doneToday, unlocked) {
+    cap = Math.floor(Number(cap)) || 0;
+    if (cap <= 0) return { capped: false, left: unlocked, waiting: 0 };
+    var left = Math.max(0, Math.min(unlocked, cap - doneToday));
+    return { capped: left < unlocked, left: left, waiting: unlocked - left };
+  }
+
+  // What the due reviews are made of, for the bar on the home screen.
+  function dueByGroup(assignments) {
+    var out = { apprentice: 0, guru: 0, master: 0, enlightened: 0, total: 0 };
+    (assignments || []).forEach(function (a) {
+      var g = srsGroup(a.data.srs_stage);
+      if (a.data.srs_stage >= 1 && g in out) { out[g]++; out.total++; }
+    });
+    return out;
+  }
+
   WK.check = {
+    lessonsToday: lessonsToday,
+    lessonAllowance: lessonAllowance,
+    dueByGroup: dueByGroup,
     levelProgress: levelProgress,
     pickFont: pickFont,
     orderFromSetting: orderFromSetting,

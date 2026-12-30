@@ -421,5 +421,39 @@ eq([1, 4, 5, 6, 7, 8, 9].map(check.srsName).join(','), 'Apprentice,Apprentice,Gu
   eq(order(R.subjectInfo(subj(41, 'radical', { meanings: [{ meaning: 'x', primary: true }] }), { first: 'meaning', getSubject: get })).indexOf('reading') < 0, true, 'a radical has no reading section');
 })();
 
+// daily lesson limit and the due-now bar
+(function () {
+  const C = globalThis.WK.check;
+  const midnight = Date.parse('2026-12-30T00:00:00Z');
+  const asg = (id, started, stage) => ({ id: id, data: { started_at: started, srs_stage: stage === undefined ? 1 : stage } });
+  const fromApi = [
+    asg(1, '2026-12-30T08:00:00Z'), asg(2, '2026-12-30T00:00:00Z'),
+    asg(3, '2026-12-29T23:59:59Z'),   // yesterday: only shows up because it was reviewed today
+    asg(4, '2026-11-02T10:00:00Z'), asg(5, null)
+  ];
+  eq(C.lessonsToday(fromApi, [], midnight), 2, 'counts lessons started since midnight only');
+  eq(C.lessonsToday(fromApi, [1, 9], midnight), 3, 'adds what this device started, without counting one twice');
+  eq(C.lessonsToday(null, [7, 8], midnight), 2, 'works from the device alone');
+  eq(C.lessonsToday([], [], midnight), 0, 'nothing done yet');
+
+  let a = C.lessonAllowance(20, 5, 75);
+  eq([a.capped, a.left, a.waiting].join(), 'true,15,60', 'limit 20, 5 done, 75 unlocked');
+  a = C.lessonAllowance(20, 20, 55);
+  eq([a.capped, a.left, a.waiting].join(), 'true,0,55', 'limit reached');
+  a = C.lessonAllowance(20, 26, 55);
+  eq(a.left, 0, 'never below zero when more were done elsewhere');
+  a = C.lessonAllowance(20, 5, 8);
+  eq([a.capped, a.left, a.waiting].join(), 'false,8,0', 'fewer unlocked than the limit leaves room for');
+  a = C.lessonAllowance(0, 50, 75);
+  eq([a.capped, a.left, a.waiting].join(), 'false,75,0', 'no limit');
+  eq(C.lessonAllowance('', 3, 10).left, 10, 'an empty setting is no limit');
+  eq(C.lessonAllowance('12', 2, 40).left, 10, 'the setting may arrive as text');
+  eq(C.lessonAllowance(20, 0, 0).capped, false, 'nothing unlocked');
+
+  const due = C.dueByGroup([asg(1, 'x', 1), asg(2, 'x', 4), asg(3, 'x', 5), asg(4, 'x', 6), asg(5, 'x', 7), asg(6, 'x', 8), asg(7, 'x', 8), asg(8, 'x', 9), asg(9, 'x', 0)]);
+  eq([due.apprentice, due.guru, due.master, due.enlightened, due.total].join(), '2,2,1,2,7', 'due reviews per stage group, burned and unstarted left out');
+  eq(C.dueByGroup([]).total, 0, 'no due reviews');
+})();
+
 console.log(passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
