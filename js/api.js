@@ -131,6 +131,12 @@
       }
     },
 
+    // Assignments with a finished lesson that changed since `iso`. The API cannot ask
+    // for "lesson done since", so the caller picks those by their started_at.
+    getStartedSince: function (iso) {
+      return collection('assignments?started=true&hidden=false&updated_after=' + encodeURIComponent(iso));
+    },
+
     // Every kanji and vocabulary item whose lesson you have done.
     getStartedAssignments: function () {
       return collection('assignments?subject_types=kanji,vocabulary,kana_vocabulary&started=true&hidden=false');

@@ -506,9 +506,10 @@
           '<button type="button" class="big-btn big-reviews" id="h-reviews" disabled>' +
             '<span class="big-label">Reviews</span><span class="big-count" id="h-rc">…</span></button>' +
           '<button type="button" class="big-btn big-lessons" id="h-lessons" disabled>' +
-            '<span class="big-label">Lessons</span><span class="big-count" id="h-lc">…</span></button>' +
+            '<span class="big-label">Lessons<small id="h-lsub" hidden></small></span><span class="big-count" id="h-lc">…</span></button>' +
           '<button type="button" class="big-btn big-reading" id="h-reading" disabled>' +
             '<span class="big-label">Reading</span><span class="big-count" lang="ja" aria-hidden="true">読</span></button>' +
+          '<div class="due-bar" id="h-due" role="img" hidden></div>' +
           '<div class="level" id="h-level" hidden></div>' +
           '<p class="muted small home-note" id="h-note">&nbsp;</p>' +
           '<div id="h-sync"></div>' +
@@ -523,6 +524,72 @@
     $('#h-lessons').addEventListener('click', startLessons);
     $('#h-reading').addEventListener('click', startReading);
     refreshHome();
+  }
+
+  /* Daily lesson limit. The number is the app's own, because WaniKani does not share
+     the website's setting. Until you change it, it is 20; empty or 0 means no limit. */
+  var CAP_KEY = 'kl_lesson_cap';
+  var DAY_KEY = 'kl_lessons_day';
+  var DEFAULT_CAP = 20;
+  function lessonCap() {
+    var v = null;
+    try { v = localStorage.getItem(CAP_KEY); } catch (e) {}
+    if (v === null) return DEFAULT_CAP;
+    return Math.max(0, Math.floor(Number(v)) || 0);
+  }
+  function dayStart() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+  // Lessons this device finished today, by assignment id. Kept so the count is right
+  // even before WaniKani has received them. The demo keeps its own in memory.
+  var demoDay = { day: '', ids: [] };
+  function lessonLog() {
+    var day = String(dayStart().getTime());
+    var log = null;
+    if (S.demo) log = demoDay;
+    else try { log = JSON.parse(localStorage.getItem(DAY_KEY) || 'null'); } catch (e) {}
+    if (!log || log.day !== day || !Array.isArray(log.ids)) log = { day: day, ids: [] };
+    return log;
+  }
+  function logLesson(id) {
+    var log = lessonLog();
+    if (log.ids.indexOf(id) < 0) log.ids.push(id);
+    if (S.demo) demoDay = log;
+    else try { localStorage.setItem(DAY_KEY, JSON.stringify(log)); } catch (e) {}
+  }
+  // Never fails: without a connection it falls back to what this device knows.
+  async function lessonsDoneToday() {
+    if (!lessonCap()) return 0;
+    var since = dayStart();
+    var local = lessonLog().ids;
+    try {
+      return C.lessonsToday(await backend().getStartedSince(since.toISOString()), local, since.getTime());
+    } catch (e) {
+      return local.length;
+    }
+  }
+
+  // The bar above the level: what the due reviews are made of, in WaniKani's stage
+  // colours and without numbers. A nice-to-have, left out if it cannot be loaded.
+  async function showDueBar(count) {
+    var box = $('#h-due');
+    if (!box) return;
+    if (!count) { box.hidden = true; return; }
+    try {
+      var g = C.dueByGroup(await backend().getAssignments('reviews', levelCap()));
+      box = $('#h-due');
+      if (S.screen !== 'home' || !box) return;
+      if (!g.total) { box.hidden = true; return; }
+      var names = ['apprentice', 'guru', 'master', 'enlightened'];
+      box.innerHTML = '';
+      names.forEach(function (n) {
+        if (!g[n]) return;
+        var seg = document.createElement('i');
+        seg.className = 'srs-' + n;
+        seg.style.flexGrow = g[n];
+        box.appendChild(seg);
+      });
+      box.setAttribute('aria-label', 'Reviews due now: ' + names.map(function (n) { return g[n] + ' ' + n; }).join(', '));
+      box.hidden = false;
+    } catch (e) { /* the home screen works without it */ }
   }
 
   // Level progress under the home buttons. A nice-to-have: if it cannot be loaded,
@@ -560,7 +627,7 @@
     if (S.screen !== 'home') return;
     try {
       await WK.outbox.flush();
-      var res = await Promise.all([backend().getUser(), backend().getSummary()]);
+      var res = await Promise.all([backend().getUser(), backend().getSummary(), lessonsDoneToday()]);
       if (S.screen !== 'home') return;
       S.user = res[0].data;
       var sum = res[1].data;
@@ -578,9 +645,16 @@
 
       $('#h-hello').textContent = 'Level ' + S.user.level + ' · ' + S.user.username;
       $('#h-rc').textContent = reviewCount;
-      $('#h-lc').textContent = lessonCount;
+      // daily lesson limit: the button counts what is left of today's number
+      var allow = C.lessonAllowance(lessonCap(), res[2], lessonCount);
+      var sub = $('#h-lsub');
+      sub.textContent = !allow.capped ? ''
+        : allow.left ? allow.left + ' left today · ' + lessonCount + ' unlocked'
+        : 'Done for today · ' + allow.waiting + ' waiting';
+      sub.hidden = !allow.capped;
+      $('#h-lc').textContent = allow.left;
       $('#h-reviews').disabled = reviewCount === 0;
-      $('#h-lessons').disabled = lessonCount === 0;
+      $('#h-lessons').disabled = allow.left === 0;
       $('#h-reading').disabled = false;
 
       var note = '';
@@ -595,6 +669,7 @@
       $('#h-note').textContent = note || '\u00a0';
       renderSync($('#h-sync'));
       showLevelProgress(S.user.level);
+      showDueBar(reviewCount);
     } catch (e) {
       if (S.screen !== 'home') return;
       if (e.status === 401 && !S.demo) { signOut(); showConnect('WaniKani no longer accepts the saved token. Paste a new one.'); return; }
@@ -661,6 +736,8 @@
           '<input type="checkbox" class="switch" id="m-sound"' + (soundOn() ? ' checked' : '') + '></label>' +
         '<label class="sheet-opt"><span>Speak the reading automatically</span>' +
           '<input type="checkbox" class="switch" id="m-voice"' + (voiceOn('reviews') ? ' checked' : '') + '></label>' +
+        '<label class="sheet-opt"><span>Lessons per day</span>' +
+          '<input type="number" class="sheet-num" id="m-cap" inputmode="numeric" min="0" max="999" placeholder="No limit" value="' + (lessonCap() || '') + '"></label>' +
         '<button type="button" class="btn btn-secondary btn-block" data-act="refresh">Refresh</button>' +
         (S.demo
           ? '<button type="button" class="btn btn-secondary btn-block" data-act="signout">Leave demo</button>'
@@ -683,10 +760,17 @@
     voice.addEventListener('change', function () {
       try { localStorage.setItem(VOICE_KEY, voice.checked ? 'on' : 'off'); } catch (e) {}
     });
+    var capBox = sheet.querySelector('#m-cap');
+    var capWas = lessonCap();
+    capBox.addEventListener('input', function () {
+      var n = Math.max(0, Math.min(999, Math.floor(Number(capBox.value)) || 0));
+      try { localStorage.setItem(CAP_KEY, String(n)); } catch (e) {}
+    });
     sheet.addEventListener('click', function (ev) {
       var act = ev.target.getAttribute && ev.target.getAttribute('data-act');
       if (ev.target !== sheet && !act) return;
       sheet.remove();
+      if (lessonCap() !== capWas && act !== 'refresh' && act !== 'signout') refreshHome();
       if (act === 'refresh') { showHome(); }
       if (act === 'signout') {
         var pending = WK.outbox.pending();
@@ -835,13 +919,19 @@
         return true;
       });
       if (!items.length) { showHome(); toast('No lessons available right now.'); return; }
+      var cap = lessonCap();
+      var room = cap ? Math.max(0, cap - await lessonsDoneToday()) : items.length;
+      if (S.screen !== 'loading') return;
+      if (!room) { showHome(); toast('Today\'s ' + cap + ' lessons are done.'); return; }
       // Same order as WaniKani: lower levels first, then the order within the level.
       items.sort(function (x, y) {
         return (x.subject.data.level - y.subject.data.level) ||
           (x.subject.data.lesson_position - y.subject.data.lesson_position) ||
           (x.sid - y.sid);
       });
-      S.lessonQueue = items;
+      // only as many as today's limit still allows
+      S.lessonCapHit = items.length > room ? cap : 0;
+      S.lessonQueue = items.slice(0, room);
       pushSession();
       nextLessonBatch();
     } catch (e) {
@@ -937,6 +1027,7 @@
       kind: 'lessons',
       session: new Session(shuffle(items), true),
       onItemDone: function (item) {
+        logLesson(item.a.id);
         WK.outbox.add({ type: 'start', assignment_id: item.a.id });
       },
       onFinish: function (stats) { showDone('lessons', stats); }
@@ -1350,7 +1441,8 @@
           '<div class="done-orb">' + ICON.check + '</div>' +
           '<h1>' + esc(title) + '</h1>' +
           '<p class="muted">' + pct + '% of answers correct' +
-            (kind === 'lessons' ? '. They will show up in your reviews soon.' : '.') + '</p>' +
+            (kind === 'lessons' ? '. They will show up in your reviews soon.' : '.') +
+            (kind === 'lessons' && !left && S.lessonCapHit ? ' That is today\'s limit of ' + S.lessonCapHit + '.' : '') + '</p>' +
           '<div id="d-sync"></div>' +
         '</div>' +
         missed +

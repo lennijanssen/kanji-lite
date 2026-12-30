@@ -210,7 +210,9 @@
         assignment(9103, byId[304], 0), assignment(9104, byId[305], 0)
       ],
       // what the pretend learner has already had lessons for (used by the Reading screen)
-      started: [201, 202, 203, 204, 301, 302, 303, 401]
+      started: [201, 202, 203, 204, 301, 302, 303, 401],
+      // lessons finished in this demo session, with the time (for the daily limit)
+      startedLog: []
     };
   }
   reset();
@@ -295,6 +297,7 @@
         return a;
       }));
     },
+    getStartedSince: function () { return later(state.startedLog); },
     getStartedAssignments: function () {
       return later(state.started.map(function (id, i) { return assignment(9500 + i, byId[id], 3); }));
     },
@@ -302,6 +305,8 @@
       var a = remove(state.lessons, id);
       if (!a) return Promise.reject(new WK.ApiError(422, 'Assignment is not available for lessons.'));
       a.data.srs_stage = 1;
+      a.data.started_at = new Date().toISOString();
+      state.startedLog.push(a);
       if (state.started.indexOf(a.data.subject_id) < 0) state.started.push(a.data.subject_id);
       return later(a);
     }
