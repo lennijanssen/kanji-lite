@@ -633,15 +633,14 @@
       var sum = res[1].data;
       var now = Date.now();
 
-      var reviewIds = {}, laterIds = {};
+      var reviewIds = {};
       (sum.reviews || []).forEach(function (slot) {
-        var target = new Date(slot.available_at).getTime() <= now ? reviewIds : laterIds;
-        slot.subject_ids.forEach(function (id) { target[id] = true; });
+        if (new Date(slot.available_at).getTime() > now) return; // only what is due now
+        slot.subject_ids.forEach(function (id) { reviewIds[id] = true; });
       });
       var lessonCount = 0;
       (sum.lessons || []).forEach(function (slot) { lessonCount += slot.subject_ids.length; });
       var reviewCount = Object.keys(reviewIds).length;
-      var laterCount = Object.keys(laterIds).length;
 
       $('#h-hello').textContent = 'Level ' + S.user.level + ' · ' + S.user.username;
       $('#h-rc').textContent = reviewCount;
@@ -665,7 +664,6 @@
       } else if (reviewCount === 0 && !sum.next_reviews_at) {
         note = 'No reviews scheduled.';
       }
-      if (laterCount) note += (note ? ' ' : '') + laterCount + ' more in the next 24 hours.';
       $('#h-note').textContent = note || '\u00a0';
       renderSync($('#h-sync'));
       showLevelProgress(S.user.level);
