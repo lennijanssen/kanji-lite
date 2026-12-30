@@ -506,7 +506,7 @@
           '<button type="button" class="big-btn big-reviews" id="h-reviews" disabled>' +
             '<span class="big-label">Reviews</span><span class="big-count" id="h-rc">…</span></button>' +
           '<button type="button" class="big-btn big-lessons" id="h-lessons" disabled>' +
-            '<span class="big-label">Lessons<small id="h-lsub" hidden></small></span><span class="big-count" id="h-lc">…</span></button>' +
+            '<span class="big-label">Lessons</span><span class="big-count" id="h-lc">…</span></button>' +
           '<button type="button" class="big-btn big-reading" id="h-reading" disabled>' +
             '<span class="big-label">Reading</span><span class="big-count" lang="ja" aria-hidden="true">読</span></button>' +
           '<div class="due-bar" id="h-due" role="img" hidden></div>' +
@@ -555,9 +555,19 @@
     if (S.demo) demoDay = log;
     else try { localStorage.setItem(DAY_KEY, JSON.stringify(log)); } catch (e) {}
   }
+  // The line under "Lessons per day" in the gear menu.
+  function lessonDayText(cap) {
+    var d = S.lessonDay;
+    if (!d) return '';
+    if (!d.unlocked) return 'No lessons unlocked right now.';
+    var a = C.lessonAllowance(cap, d.done, d.unlocked);
+    if (!cap) return d.unlocked + ' unlocked · no limit';
+    if (!a.left) return 'Done for today · ' + a.waiting + ' waiting';
+    return a.left + ' left today · ' + d.unlocked + ' unlocked';
+  }
+
   // Never fails: without a connection it falls back to what this device knows.
   async function lessonsDoneToday() {
-    if (!lessonCap()) return 0;
     var since = dayStart();
     var local = lessonLog().ids;
     try {
@@ -644,14 +654,10 @@
 
       $('#h-hello').textContent = 'Level ' + S.user.level + ' · ' + S.user.username;
       $('#h-rc').textContent = reviewCount;
-      // daily lesson limit: the button counts what is left of today's number
+      // daily lesson limit: the button shows what is left of today's number;
+      // the details are in the gear menu
+      S.lessonDay = { done: res[2], unlocked: lessonCount };
       var allow = C.lessonAllowance(lessonCap(), res[2], lessonCount);
-      var sub = $('#h-lsub');
-      // the second half is dropped where the button is narrow (small phones sideways)
-      sub.innerHTML = !allow.capped ? ''
-        : allow.left ? allow.left + ' left today<span class="sub-more"> · ' + lessonCount + ' unlocked</span>'
-        : 'Done for today<span class="sub-more"> · ' + allow.waiting + ' waiting</span>';
-      sub.hidden = !allow.capped;
       $('#h-lc').textContent = allow.left;
       $('#h-reviews').disabled = reviewCount === 0;
       $('#h-lessons').disabled = allow.left === 0;
@@ -737,6 +743,7 @@
           '<input type="checkbox" class="switch" id="m-voice"' + (voiceOn('reviews') ? ' checked' : '') + '></label>' +
         '<label class="sheet-opt"><span>Lessons per day</span>' +
           '<input type="number" class="sheet-num" id="m-cap" inputmode="numeric" min="0" max="999" placeholder="No limit" value="' + (lessonCap() || '') + '"></label>' +
+        '<p class="muted small sheet-sub" id="m-capinfo">' + esc(lessonDayText(lessonCap())) + '</p>' +
         '<button type="button" class="btn btn-secondary btn-block" data-act="refresh">Refresh</button>' +
         (S.demo
           ? '<button type="button" class="btn btn-secondary btn-block" data-act="signout">Leave demo</button>'
@@ -764,6 +771,7 @@
     capBox.addEventListener('input', function () {
       var n = Math.max(0, Math.min(999, Math.floor(Number(capBox.value)) || 0));
       try { localStorage.setItem(CAP_KEY, String(n)); } catch (e) {}
+      sheet.querySelector('#m-capinfo').textContent = lessonDayText(n);
     });
     sheet.addEventListener('click', function (ev) {
       var act = ev.target.getAttribute && ev.target.getAttribute('data-act');
